@@ -1,0 +1,66 @@
+package com.family.camp.booking;
+
+import java.time.Instant;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.Immutable;
+import org.hibernate.generator.EventType;
+
+/** Insert-only price revision of a booking; revision 1 = ORIGINAL (D9). */
+@Entity
+@Immutable
+@Table(name = "booking_price_snapshot")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class BookingPriceSnapshot {
+
+	public enum Reason { ORIGINAL, ADMIN_MODIFICATION }
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(name = "booking_id", nullable = false)
+	private Long bookingId;
+
+	@Column(name = "revision_no", nullable = false)
+	private int revisionNo;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "reason_code", nullable = false)
+	private Reason reasonCode;
+
+	@Column(name = "pricing_version_id", nullable = false)
+	private Long pricingVersionId;
+
+	@Column(name = "registration_total_paise", nullable = false)
+	private long registrationTotalPaise;
+
+	@Column(name = "accommodation_gross_paise", nullable = false)
+	private long accommodationGrossPaise;
+
+	@Column(name = "accommodation_subsidy_paise", nullable = false)
+	private long accommodationSubsidyPaise;
+
+	@Column(name = "payable_total_paise", nullable = false)
+	private long payableTotalPaise;
+
+	@Generated(event = EventType.INSERT)
+	@Column(name = "created_at", insertable = false, updatable = false)
+	private Instant createdAt;
+
+	@Column(name = "created_by_admin_id")
+	private Long createdByAdminId;
+
+}
