@@ -2,3 +2,78 @@
 
 html, body { height: 100%; }
 body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+
+/* ---------------------------------------------------------------- shared layout helpers */
+.full-width { width: 100%; }
+.spacer { flex: 1 1 auto; }
+.muted { color: rgba(0, 0, 0, 0.6); }
+.form-error { color: #b3261e; margin: 8px 0; }
+.empty-state { padding: 24px 0; color: rgba(0, 0, 0, 0.6); }
+
+/* ---------------------------------------------------------------- admin portal (mobile first) */
+.admin-login {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: #f4f6fa;
+}
+.admin-login__card { width: 100%; max-width: 400px; }
+.admin-login__card mat-card-header { margin-bottom: 16px; }
+
+.admin-shell { height: 100%; }
+.admin-shell__nav { width: 240px; }
+.admin-shell__brand { padding: 16px; font-weight: 500; font-size: 1.05rem; }
+.admin-shell__toolbar { position: sticky; top: 0; z-index: 2; }
+.admin-shell__title { margin-left: 4px; }
+.admin-shell__user { font-size: 0.875rem; margin-right: 4px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.active-link { background: rgba(0, 0, 0, 0.06); }
+
+.admin-page { padding: 12px; max-width: 1100px; margin: 0 auto; box-sizing: border-box; }
+.page-title { font-size: 1.4rem; font-weight: 500; margin: 8px 0 12px; }
+.page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.section-card { margin-bottom: 16px; }
+.card-footnote { padding: 0 16px 12px; margin: 0; }
+
+.form-grid { display: grid; grid-template-columns: 1fr; gap: 4px 16px; padding-top: 8px; }
+.dialog-form { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
+.action-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+mat-card-actions.action-row { padding: 8px 16px 16px; }
+
+.facts { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 0; }
+.facts div { display: flex; flex-direction: column; }
+.facts dt { font-size: 0.75rem; color: rgba(0, 0, 0, 0.6); }
+.facts dd { margin: 0; }
+
+.status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.state-badge { display: inline-block; padding: 4px 12px; border-radius: 16px; font-weight: 500; background: #e8eaf0; }
+.state-badge[data-state='OPEN'] { background: #d7f5dd; color: #0d5d1f; }
+.state-badge[data-state='PAUSED'], .state-badge[data-state='PRICING_NOT_LOCKED'], .state-badge[data-state='DRAFT'] { background: #fff1cc; color: #6b4e00; }
+.state-badge[data-state='CLOSED_PERMANENTLY'], .state-badge[data-state='CLOSED'] { background: #fbdcdc; color: #8c1d18; }
+.state-badge[data-state='LOCKED'] { background: #dbe6ff; color: #1b3a8a; }
+.notice { background: #f4f6fa; border-left: 4px solid #6b7aa1; padding: 8px 12px; margin: 12px 0; }
+.notice--final { border-left-color: #b3261e; background: #fdf0ef; }
+
+.table-scroll { width: 100%; overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.data-table th, .data-table td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(0, 0, 0, 0.12); white-space: nowrap; }
+.data-table th { font-weight: 500; color: rgba(0, 0, 0, 0.7); }
+.inactive-row td { color: rgba(0, 0, 0, 0.45); }
+.warn-row td { background: #fdf0ef; }
+
+.floor-block { border-top: 1px solid rgba(0, 0, 0, 0.12); padding-top: 8px; margin-top: 8px; }
+.floor-block__header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.floor-block__header h3 { margin: 0; font-size: 1rem; font-weight: 500; }
+.night-grid { display: grid; grid-template-columns: 1fr; gap: 0 16px; }
+
+@media (min-width: 600px) {
+  .admin-page { padding: 24px; }
+  .form-grid { grid-template-columns: 1fr 1fr; }
+  .form-grid .span-2 { grid-column: span 2; }
+  .facts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .night-grid { grid-template-columns: 1fr 1fr; }
+}

@@ -6,6 +6,7 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 
 import { routes } from './app.routes';
+import { adminSessionInterceptor } from './admin/core/admin-session.interceptor';
 import { apiErrorInterceptor } from './core/api/api-error.interceptor';
 
 /** Translation files are served from public/i18n/{lang}.json. */
@@ -18,7 +19,9 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
     provideAnimationsAsync(),
-    provideHttpClient(withInterceptors([apiErrorInterceptor])),
+    // Order matters: adminSessionInterceptor is outermost so it receives the ApiError produced by
+    // apiErrorInterceptor. XSRF protection (XSRF-TOKEN cookie -> X-XSRF-TOKEN header) is on by default.
+    provideHttpClient(withInterceptors([adminSessionInterceptor, apiErrorInterceptor])),
     importProvidersFrom(
       TranslateModule.forRoot({
         defaultLanguage: 'en',

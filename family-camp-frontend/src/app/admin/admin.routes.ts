@@ -1,0 +1,46 @@
+import { Routes } from '@angular/router';
+
+import { adminAuthGuard } from './core/admin-auth.guard';
+
+/** Lazy admin area (English only). The guard is UX only; the backend authorises every call. */
+export const ADMIN_ROUTES: Routes = [
+  {
+    path: 'login',
+    title: 'Admin sign in',
+    loadComponent: () => import('./login/admin-login.component').then((m) => m.AdminLoginComponent),
+  },
+  {
+    path: '',
+    canActivate: [adminAuthGuard],
+    loadComponent: () => import('./shell/admin-shell.component').then((m) => m.AdminShellComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'settings/registration' },
+      {
+        path: 'settings/event',
+        title: 'Event settings',
+        loadComponent: () => import('./settings/event-settings.component').then((m) => m.EventSettingsComponent),
+      },
+      {
+        path: 'settings/registration',
+        title: 'Registration settings',
+        loadComponent: () =>
+          import('./settings/registration-settings.component').then((m) => m.RegistrationSettingsComponent),
+      },
+      {
+        path: 'pricing',
+        title: 'Pricing',
+        loadComponent: () => import('./pricing/pricing.component').then((m) => m.PricingComponent),
+      },
+      {
+        path: 'accommodation',
+        title: 'Buildings & rooms',
+        loadComponent: () => import('./accommodation/accommodation.component').then((m) => m.AccommodationComponent),
+      },
+      {
+        path: 'inventory',
+        title: 'Inventory',
+        loadComponent: () => import('./inventory/inventory.component').then((m) => m.InventoryComponent),
+      },
+    ],
+  },
+];

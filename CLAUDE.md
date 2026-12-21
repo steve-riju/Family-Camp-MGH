@@ -33,7 +33,8 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 
 ## Frontend conventions
 - API base `/api/v1` (dev proxy → localhost:8080 via `proxy.conf.json`). All HTTP errors become `core/api/ApiError` (translate by `code`).
-- i18n via ngx-translate, files in `public/i18n/{en,ta}.json`; `LanguageService` persists choice per session. Admin portal English-only.
+- i18n via ngx-translate, files in `public/i18n/{en,ta}.json`; `LanguageService` persists choice per session. Admin portal English-only (plain English in templates, no translation keys).
+- Admin area: `src/app/admin/` lazy at `/admin` (`admin.routes.ts`); `core/` has `AdminApiService`, `AdminAuthService` (fetches `/admin/auth/csrf` before login), UX-only `adminAuthGuard`, `adminSessionInterceptor` (401 → login; registered before `apiErrorInterceptor`), `format.ts` (paise/IST helpers, `applyServerErrors`). Send the `version` you loaded with every update. Shared admin styles live in `styles.scss` (component style budget 2 kB). IST times use string helpers, never the browser zone.
 - Render backend-calculated totals/availability; never compute authoritative prices client-side.
 
 ## Commands
