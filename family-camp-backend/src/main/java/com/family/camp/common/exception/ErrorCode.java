@@ -1,0 +1,44 @@
+package com.family.camp.common.exception;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * Stable machine-readable error codes (docs/10-API-SPECIFICATION.md section 7).
+ * The frontend translates by code; {@link #defaultMessage} is an English fallback.
+ */
+public enum ErrorCode {
+
+    VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Please correct the highlighted fields."),
+    MOBILE_MISMATCH(HttpStatus.BAD_REQUEST, "The re-entered mobile number does not match."),
+    ADMIN_UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Authentication is required."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission to perform this action."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "The requested resource was not found."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This HTTP method is not supported for this resource."),
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported content type."),
+    CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "The record was changed by someone else. Please reload and try again."),
+    REGISTRATION_CLOSED(HttpStatus.CONFLICT, "Registration is not open."),
+    INVENTORY_UNAVAILABLE(HttpStatus.CONFLICT, "The requested accommodation is not available."),
+    HOLD_EXPIRED(HttpStatus.CONFLICT, "The accommodation hold has expired."),
+    PRICING_LOCKED(HttpStatus.CONFLICT, "Pricing is locked and cannot be changed."),
+    PAYMENT_ALREADY_PROCESSED(HttpStatus.CONFLICT, "This payment has already been processed."),
+    PAYMENT_AMOUNT_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "Payment amount, currency or order does not match."),
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later."),
+    PAYMENT_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "The payment provider is currently unavailable."),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
+
+    private final HttpStatus status;
+    private final String defaultMessage;
+
+    ErrorCode(HttpStatus status, String defaultMessage) {
+        this.status = status;
+        this.defaultMessage = defaultMessage;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String defaultMessage() {
+        return defaultMessage;
+    }
+}

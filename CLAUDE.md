@@ -1,0 +1,66 @@
+# Family Camp Booking System (MGH) — project instructions
+
+Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-first; public site English + Tamil.
+
+## Source of truth
+- Requirements live in `docs/01..16`. Read the relevant doc before implementing; never rewrite docs.
+- Unresolved items: `docs/15-OPEN-QUESTIONS.md`. Its "recommended defaults" are **NOT approved** unless listed under *Approved decisions* below. Do not invent business rules; ask.
+- Note: docs reference `03-OPEN-QUESTIONS.md`; the actual file is `15-OPEN-QUESTIONS.md`.
+
+## Layout
+- `family-camp-backend/` — Spring Boot 4.2.1, Java 21, Maven. Base package `com.family.camp`.
+- `family-camp-frontend/` — Angular 18 (standalone), Angular Material 18, SCSS, ngx-translate 16.
+- No git commit/push without explicit user approval.
+
+## Stack notes (Boot 4 differs from most tutorials)
+- Spring Framework 7, Spring Security 7, Hibernate 7, **Jackson 3** (`tools.jackson.*`; annotations still `com.fasterxml.jackson.annotation`).
+- Test slices moved: `org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest`. Use `@MockitoBean`, not `@MockBean`.
+- Do not upgrade major versions (Java, Boot, Angular) without user approval.
+
+## Backend conventions
+- Feature packages under `com.family.camp` (config, security, common, booking, participant, inventory, payment, ...). No empty packages.
+- Controllers thin; rules in services; DTOs only (never expose entities).
+- Responses: `common.response.ApiResponse` envelope `{success, data | error{code,message,fieldErrors}, meta{requestId}}`.
+- Errors: throw `common.exception.BusinessException(ErrorCode)`; `GlobalExceptionHandler` maps everything. Never leak stack traces/SQL/provider payloads.
+- Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V11 + `R__reporting_views`, from approved `docs/17` v0.3); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
+- Concurrency (docs/17 §7): lock order booking → payment_order → payment_transaction → accommodation_hold → room → inventory_pool (ids asc); lock the parent before inserting children; conditional status updates; no locks across transactions or provider calls.
+- Money = integer paise (`long`). Timestamps stored UTC; business rules use `app.business-zone` (Asia/Kolkata). Camp dates are `DATE`.
+- Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
+- Security: deny by default. `/api/v1/public/**` and `/api/v1/webhooks/**` open (CSRF-exempt, cookie-less); all else authenticated. Admin auth mechanism not built yet.
+- Profiles: `dev` (CORS localhost:4200, Swagger on). No profile = safe defaults.
+
+## Frontend conventions
+- API base `/api/v1` (dev proxy → localhost:8080 via `proxy.conf.json`). All HTTP errors become `core/api/ApiError` (translate by `code`).
+- i18n via ngx-translate, files in `public/i18n/{en,ta}.json`; `LanguageService` persists choice per session. Admin portal English-only.
+- Render backend-calculated totals/availability; never compute authoritative prices client-side.
+
+## Commands
+- Backend tests: `cd family-camp-backend && mvn test`. DB tests use profile `test` → `family_camp_test` only (never `family_camp`); credentials from env vars or git-ignored `family-camp-backend/.env` (`DB_USERNAME`, `DB_PASSWORD`). `dev`/`test` profiles import `.env`; production never does.
+- Local MySQL 8.0.39 runs with `log_bin=1` (no triggers without SUPER) and `lower_case_table_names=1` (keep all table names lowercase).
+- Frontend: `npm run build`, `npx ng test --watch=false --browsers=ChromeHeadless`.
+
+## Approved decisions
+1. Stack: Java 21 / Spring Boot 4.2.1 / MySQL 8 / **Angular 18 (stay; do not upgrade)** + Material. Package `com.family.camp`.
+2. Inventory holds are gender-based (night × type × pool). Per room: bed stock + mat stock ≤ physical capacity; one person = one slot (bed or mat).
+3. Additional mobile = booking-level alternative contact number only (no name/relationship).
+4. One accommodation type per participant across all selected nights (V1).
+5. Admin portal English-only; public site English + Tamil. **All emails English only.**
+6. Release plan: R1 = public launch scope; R2 = rooms/allocation, refunds, reports (before ~10 Jan).
+7. Registration window (D1/D2): defaults open 26 Dec 2026 00:00 IST, close 15 Jan 2027 23:59 IST. NOT hardcoded: admin can change close time, extend/reduce, pause, reopen, close permanently. All audited. IST everywhere.
+8. Room stock (D4): configured once per room, applies independently to each night (15 & 16 Jan); availability tracked per night.
+9. Booking contact who attends must be a participant (D5). Duplicates: warn admin, never auto-merge (D6).
+10. Emails (D7): R1 booking confirmation + payment receipt; R2 allocation/admin notifications.
+11. Accommodation fully optional (D8): never block registration because accommodation is sold out; any combination of attendance days; no participant cap.
+12. Admin edits (D9): allowed on paid bookings; warn with previous/revised/difference; reason mandatory; audited; never auto-charge/refund; record difference for manual settlement.
+13. Late payment (D10): verify → if same night/type/pool still available, re-reserve and confirm automatically; else PAYMENT_REVIEW + in-portal admin notification; never overbook; never discard payment.
+14. Allocation (D11): manual, per participant per night; different rooms per night allowed; "same room both nights" convenience option; multiple families may share a room.
+15. Inventory changes after launch (D12): allowed, audited, never below held+paid+allocated.
+16. One ADMIN role in V1 (D14).
+17. Accommodation model: Men's and women's dorms = mats only (separate MALE/FEMALE mat inventory per night). Beds only in mixed-family rooms; family/bed placement decided manually by admin.
+18. Gender Male/Female only (A1). Beds open to anyone, one BED/FAMILY pool (A2). Family rooms beds only (A4). Allocate only to a room matching the reserved pool (A5).
+19. Dormitory (A3): adults use own-gender dorm; a child on a mat may choose either dorm independently (even with no adult on a mat).
+20. Holds vs registration (A8): 5-min checkout hold is NOT a registration; unpaid bookings never in lookup/counts/reports; retry needs fresh availability + new hold, and only while registration is open (B1). Admins may view unpaid bookings, hidden by default (B2).
+21. Late payment after close (A9): confirm if available + notify admin; re-reservation all-or-nothing across nights (A9b). PAYMENT_REVIEW reported separately (B3). Payment on a cancelled booking → manual admin review (B4).
+
+## Pending
+Non-blocking defaults A6, A7, A10–A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.

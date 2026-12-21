@@ -1,0 +1,55 @@
+# ---- IDE / workspace ----
+.metadata/
+.vscode/
+.idea/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.factorypath
+.apt_generated/
+.sts4-cache/
+
+# ---- Claude Code local (shared settings.json stays tracked) ----
+.claude/settings.local.json
+
+# ---- Build outputs ----
+target/
+build/
+dist/
+out/
+.angular/
+coverage/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# ---- Dependencies ----
+node_modules/
+
+# ---- Environment files and secrets (never commit) ----
+.env
+.env.*
+!.env.example
+*.env
+application-local.properties
+application-local.yml
+application-secrets.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+secrets/
+
+# ---- Logs / OS / misc ----
+logs/
+*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+HELP.md

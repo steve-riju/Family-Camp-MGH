@@ -1,0 +1,9 @@
+import { Routes } from '@angular/router';
+
+/**
+ * Route areas (docs/16 section 5.1), added as features are built:
+ *   public: /, /register, /booking/review, /booking/payment/:reference,
+ *           /booking/confirmation/:reference, /booking/lookup
+ *   admin:  /admin/** (lazy-loaded, guarded; backend enforces all authorisation)
+ */
+export const routes: Routes = [];
