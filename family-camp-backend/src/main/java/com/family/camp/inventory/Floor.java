@@ -61,4 +61,18 @@ public class Floor {
 		this.active = true;
 	}
 
+	public void update(String name, int sortOrder, boolean active) {
+		this.name = name;
+		this.sortOrder = sortOrder;
+		this.active = active;
+	}
+
+	public java.util.Map<String, Object> auditSnapshot() {
+		java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+		m.put("name", name);
+		m.put("sortOrder", sortOrder);
+		m.put("active", active);
+		return m;
+	}
+
 }

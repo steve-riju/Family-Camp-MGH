@@ -85,4 +85,27 @@ public class Room {
 		this.active = true;
 	}
 
+	public void update(String roomCode, AccommodationPool genderPolicy, int physicalCapacity, int bedStock, int matStock,
+			boolean active, String notes) {
+		this.roomCode = roomCode;
+		this.genderPolicy = genderPolicy;
+		this.physicalCapacity = physicalCapacity;
+		this.bedStock = bedStock;
+		this.matStock = matStock;
+		this.active = active;
+		this.notes = notes;
+	}
+
+	public java.util.Map<String, Object> auditSnapshot() {
+		java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+		m.put("roomCode", roomCode);
+		m.put("genderPolicy", genderPolicy);
+		m.put("physicalCapacity", physicalCapacity);
+		m.put("bedStock", bedStock);
+		m.put("matStock", matStock);
+		m.put("active", active);
+		m.put("notes", notes);
+		return m;
+	}
+
 }

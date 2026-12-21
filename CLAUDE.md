@@ -23,10 +23,12 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Responses: `common.response.ApiResponse` envelope `{success, data | error{code,message,fieldErrors}, meta{requestId}}`.
 - Errors: throw `common.exception.BusinessException(ErrorCode)`; `GlobalExceptionHandler` maps everything. Never leak stack traces/SQL/provider payloads.
 - Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V11 + `R__reporting_views`, from approved `docs/17` v0.3); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
-- Concurrency (docs/17 §7): lock order booking → payment_order → payment_transaction → accommodation_hold → room → inventory_pool (ids asc); lock the parent before inserting children; conditional status updates; no locks across transactions or provider calls.
+- Concurrency (docs/17 §7): lock order booking → payment_order → payment_transaction → accommodation_hold → room → inventory_pool (ids asc); admin setup prefixes building → floor → room. Lock the parent before inserting children; conditional status updates; no locks across transactions or provider calls. Read ids with scalar queries before a locked read (a locked query does not refresh an already-loaded entity); pools are locked via `em.refresh(p, PESSIMISTIC_WRITE)`.
 - Money = integer paise (`long`). Timestamps stored UTC; business rules use `app.business-zone` (Asia/Kolkata). Camp dates are `DATE`.
 - Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
-- Security: deny by default. `/api/v1/public/**` and `/api/v1/webhooks/**` open (CSRF-exempt, cookie-less); all else authenticated. Admin auth mechanism not built yet.
+- Security: deny by default. `/api/v1/public/**` and `/api/v1/webhooks/**` open (CSRF-exempt, cookie-less). `/api/v1/admin/**` = ROLE_ADMIN via server-side session (A10) + SPA CSRF (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header); only `/admin/auth/csrf` and `/admin/auth/login` are anonymous.
+- Admin changes: client sends the `version` it read (stale → `CONCURRENT_MODIFICATION`); sensitive changes write `audit.AuditService.recordAdmin` with before/after; reasons mandatory where docs require.
+- Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `ADMIN_BOOTSTRAP_USERNAME`/`ADMIN_BOOTSTRAP_PASSWORD` (first admin only if none exists; remove after), `SECURE_COOKIES` (default true).
 - Profiles: `dev` (CORS localhost:4200, Swagger on). No profile = safe defaults.
 
 ## Frontend conventions
@@ -35,7 +37,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Render backend-calculated totals/availability; never compute authoritative prices client-side.
 
 ## Commands
-- Backend tests: `cd family-camp-backend && mvn test`. DB tests use profile `test` → `family_camp_test` only (never `family_camp`); credentials from env vars or git-ignored `family-camp-backend/.env` (`DB_USERNAME`, `DB_PASSWORD`). `dev`/`test` profiles import `.env`; production never does.
+- Backend tests: `cd family-camp-backend && mvn test`. In MockMvc tests use `support.AdminTestSupport.as(admin)` + `xsrf()`; never Spring's `csrf()` post-processor (it swaps the CsrfFilter repository in the shared context). DB tests use profile `test` → `family_camp_test` only (never `family_camp`); credentials from env vars or git-ignored `family-camp-backend/.env` (`DB_USERNAME`, `DB_PASSWORD`). `dev`/`test` profiles import `.env`; production never does.
 - Local MySQL 8.0.39 runs with `log_bin=1` (no triggers without SUPER) and `lower_case_table_names=1` (keep all table names lowercase).
 - Frontend: `npm run build`, `npx ng test --watch=false --browsers=ChromeHeadless`.
 
@@ -61,6 +63,9 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 19. Dormitory (A3): adults use own-gender dorm; a child on a mat may choose either dorm independently (even with no adult on a mat).
 20. Holds vs registration (A8): 5-min checkout hold is NOT a registration; unpaid bookings never in lookup/counts/reports; retry needs fresh availability + new hold, and only while registration is open (B1). Admins may view unpaid bookings, hidden by default (B2).
 21. Late payment after close (A9): confirm if available + notify admin; re-reservation all-or-nothing across nights (A9b). PAYMENT_REVIEW reported separately (B3). Payment on a cancelled booking → manual admin review (B4).
+22. Admin login (A10): server-side session cookie (HttpOnly, Secure, SameSite=Strict) + CSRF; BCrypt; 5 failed attempts → 15-min lock, failures recorded as security events; first admin bootstrapped from env vars only if none exists; no admin-user management yet.
+23. Pricing publish-lock is permanent: no unlock; every price mutation after lock → `PRICING_LOCKED`. Inventory stays editable after lock.
+24. `CLOSED_PERMANENTLY` registration is final: no reopen, pause or window change afterwards.
 
 ## Pending
-Non-blocking defaults A6, A7, A10–A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.
+Non-blocking defaults A6, A7, A11–A16 in `docs/17` §12 (A7: `closes_at` treated as exclusive — still a default). Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.

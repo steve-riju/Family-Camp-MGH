@@ -57,4 +57,20 @@ public class Building {
 		this.active = true;
 	}
 
+	public void update(String name, String notes, int sortOrder, boolean active) {
+		this.name = name;
+		this.notes = notes;
+		this.sortOrder = sortOrder;
+		this.active = active;
+	}
+
+	public java.util.Map<String, Object> auditSnapshot() {
+		java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+		m.put("name", name);
+		m.put("notes", notes);
+		m.put("sortOrder", sortOrder);
+		m.put("active", active);
+		return m;
+	}
+
 }

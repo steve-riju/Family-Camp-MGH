@@ -86,4 +86,29 @@ public class AdminUser {
 		this.passwordChangedAt = now;
 	}
 
+	public boolean isLockedAt(Instant now) {
+		return lockedUntil != null && lockedUntil.isAfter(now);
+	}
+
+	public boolean isActive() {
+		return status == Status.ACTIVE;
+	}
+
+	public void recordSuccessfulLogin(Instant now) {
+		this.failedLoginCount = 0;
+		this.lockedUntil = null;
+		this.lastLoginAt = now;
+	}
+
+	/** @return true if this failure locked the account */
+	public boolean recordFailedLogin(Instant now, int maxFailedLogins, java.time.Duration lockoutDuration) {
+		this.failedLoginCount++;
+		if (this.failedLoginCount >= maxFailedLogins) {
+			this.lockedUntil = now.plus(lockoutDuration);
+			this.failedLoginCount = 0;
+			return true;
+		}
+		return false;
+	}
+
 }

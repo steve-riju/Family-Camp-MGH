@@ -78,6 +78,12 @@ public class AuditLog {
 
 	public AuditLog(ActorType actorType, Long adminUserId, String action, String entityType, String entityId,
 			Long bookingId, String reason, String beforeData, String afterData, String requestId) {
+		this(actorType, adminUserId, action, entityType, entityId, bookingId, reason, beforeData, afterData, requestId,
+				null);
+	}
+
+	public AuditLog(ActorType actorType, Long adminUserId, String action, String entityType, String entityId,
+			Long bookingId, String reason, String beforeData, String afterData, String requestId, String clientIpHash) {
 		this.actorType = actorType;
 		this.adminUserId = adminUserId;
 		this.action = action;
@@ -88,6 +94,7 @@ public class AuditLog {
 		this.beforeData = beforeData;
 		this.afterData = afterData;
 		this.requestId = requestId;
+		this.clientIpHash = clientIpHash;
 	}
 
 }

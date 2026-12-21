@@ -1,6 +1,8 @@
 package com.family.camp.settings;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -69,5 +71,46 @@ public class CampSettings {
 	@Version
 	@Column(name = "version", nullable = false)
 	private int version;
+
+	public boolean isPermanentlyClosed() {
+		return registrationMode == RegistrationMode.CLOSED_PERMANENTLY;
+	}
+
+	public void updateEventDetails(String eventName, String publicHelpPhone, String publicHelpEmail, String termsVersion,
+			Long adminId) {
+		this.eventName = eventName;
+		this.publicHelpPhone = publicHelpPhone;
+		this.publicHelpEmail = publicHelpEmail;
+		this.termsVersion = termsVersion;
+		this.updatedBy = adminId;
+	}
+
+	/** Caller validates closesAt &gt; opensAt and that registration is not permanently closed. */
+	public void changeWindow(Instant opensAt, Instant closesAt, Long adminId) {
+		this.registrationOpensAt = opensAt;
+		this.registrationClosesAt = closesAt;
+		this.updatedBy = adminId;
+	}
+
+	/** Caller validates the transition. */
+	public void changeMode(RegistrationMode mode, String reason, Long adminId) {
+		this.registrationMode = mode;
+		this.modeReason = reason;
+		this.updatedBy = adminId;
+	}
+
+	/** Safe before/after values for the audit log. */
+	public Map<String, Object> auditSnapshot() {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("eventName", eventName);
+		m.put("registrationOpensAt", registrationOpensAt);
+		m.put("registrationClosesAt", registrationClosesAt);
+		m.put("registrationMode", registrationMode);
+		m.put("modeReason", modeReason);
+		m.put("publicHelpPhone", publicHelpPhone);
+		m.put("publicHelpEmail", publicHelpEmail);
+		m.put("termsVersion", termsVersion);
+		return m;
+	}
 
 }

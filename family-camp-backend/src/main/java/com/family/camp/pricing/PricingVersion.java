@@ -1,6 +1,8 @@
 package com.family.camp.pricing;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -78,5 +80,55 @@ public class PricingVersion {
 	@Version
 	@Column(name = "version", nullable = false)
 	private int version;
+
+	public boolean isLocked() {
+		return status == Status.LOCKED;
+	}
+
+	/** Caller checks the version is a DRAFT and the subsidy rules (also enforced by DB CHECKs). */
+	public void updateDraftPrices(long adultRegistrationFeePaise, long childRegistrationFeePaise,
+			long bedGrossPerNightPaise, long bedSubsidyPerNightPaise, long matGrossPerNightPaise,
+			long matSubsidyPerNightPaise) {
+		if (isLocked()) {
+			throw new IllegalStateException("locked pricing is immutable");
+		}
+		this.adultRegistrationFeePaise = adultRegistrationFeePaise;
+		this.childRegistrationFeePaise = childRegistrationFeePaise;
+		this.bedGrossPerNightPaise = bedGrossPerNightPaise;
+		this.bedSubsidyPerNightPaise = bedSubsidyPerNightPaise;
+		this.matGrossPerNightPaise = matGrossPerNightPaise;
+		this.matSubsidyPerNightPaise = matSubsidyPerNightPaise;
+	}
+
+	/** Permanent: there is deliberately no unlock (docs/06 §9, docs/10 §4.6). */
+	public void lock(Instant now, Long adminId) {
+		if (isLocked()) {
+			throw new IllegalStateException("already locked");
+		}
+		this.status = Status.LOCKED;
+		this.lockedAt = now;
+		this.lockedBy = adminId;
+	}
+
+	public long bedNetPerNightPaise() {
+		return bedGrossPerNightPaise - bedSubsidyPerNightPaise;
+	}
+
+	public long matNetPerNightPaise() {
+		return matGrossPerNightPaise - matSubsidyPerNightPaise;
+	}
+
+	public Map<String, Object> auditSnapshot() {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("versionLabel", versionLabel);
+		m.put("status", status);
+		m.put("adultRegistrationFeePaise", adultRegistrationFeePaise);
+		m.put("childRegistrationFeePaise", childRegistrationFeePaise);
+		m.put("bedGrossPerNightPaise", bedGrossPerNightPaise);
+		m.put("bedSubsidyPerNightPaise", bedSubsidyPerNightPaise);
+		m.put("matGrossPerNightPaise", matGrossPerNightPaise);
+		m.put("matSubsidyPerNightPaise", matSubsidyPerNightPaise);
+		return m;
+	}
 
 }

@@ -9,7 +9,17 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -23,13 +33,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Security foundation: deny by default.
+ * Security: deny by default.
  * <ul>
- * <li>Public API ({@code /api/v1/public/**}) and the Razorpay webhook are open; they are cookie-less
- * JSON endpoints, so CSRF is not applicable to them. Rate limiting is added with those endpoints.</li>
- * <li>Everything else (including {@code /api/v1/admin/**}) requires authentication. No admin login
- * mechanism exists yet (session vs token is decided in the admin-auth task), so admin APIs are
- * currently unreachable — intentionally fail-closed. CSRF stays enabled for them.</li>
+ * <li>Public API and the Razorpay webhook are open, cookie-less JSON endpoints (no CSRF).</li>
+ * <li>Admin API ({@code /api/v1/admin/**}) uses a server-side session cookie (HttpOnly, Secure, SameSite=Strict)
+ * and Spring's SPA CSRF mode: JS-readable {@code XSRF-TOKEN} cookie echoed in the {@code X-XSRF-TOKEN} header,
+ * which Angular's HttpClient does automatically (A10). Only login and the CSRF bootstrap are anonymous.</li>
  * </ul>
  */
 @Configuration
@@ -37,18 +46,29 @@ public class SecurityConfig {
 
     static final String PUBLIC_API = "/api/v1/public/**";
     static final String WEBHOOKS = "/api/v1/webhooks/**";
+    public static final String ADMIN_API = "/api/v1/admin/**";
+    public static final String ADMIN_LOGIN = "/api/v1/admin/auth/login";
+    public static final String ADMIN_CSRF = "/api/v1/admin/auth/csrf";
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+            CsrfTokenRepository csrfTokenRepository, SecurityContextRepository securityContextRepository)
+            throws Exception {
         http
             .cors(cors -> { })
-            .csrf(csrf -> csrf.ignoringRequestMatchers(PUBLIC_API, WEBHOOKS))
+            .csrf(csrf -> csrf.spa()
+                .csrfTokenRepository(csrfTokenRepository)
+                .ignoringRequestMatchers(PUBLIC_API, WEBHOOKS))
+            .securityContext(ctx -> ctx.securityContextRepository(securityContextRepository))
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
+            .requestCache(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(PUBLIC_API, WEBHOOKS).permitAll()
+                .requestMatchers(ADMIN_LOGIN, ADMIN_CSRF).permitAll()
+                .requestMatchers(ADMIN_API).hasRole("ADMIN")
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 // Only reachable when springdoc is enabled (dev profile); disabled by default.
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
@@ -60,6 +80,34 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, e) ->
                         writeError(res, objectMapper, ErrorCode.FORBIDDEN)));
         return http.build();
+    }
+
+    @Bean
+    CsrfTokenRepository csrfTokenRepository(AppProperties props) {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookiePath("/");
+        repository.setCookieCustomizer(cookie -> cookie
+                .sameSite("Strict")
+                .secure(props.security().secureCookies()));
+        return repository;
+    }
+
+    @Bean
+    SecurityContextRepository securityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    /** On login: new session id (fixation protection) and a fresh CSRF token. */
+    @Bean
+    SessionAuthenticationStrategy adminSessionAuthenticationStrategy(CsrfTokenRepository csrfTokenRepository) {
+        return new CompositeSessionAuthenticationStrategy(List.of(
+                new ChangeSessionIdAuthenticationStrategy(),
+                new CsrfAuthenticationStrategy(csrfTokenRepository)));
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(12);
     }
 
     @Bean

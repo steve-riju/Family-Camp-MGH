@@ -15,6 +15,7 @@ import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
@@ -24,6 +25,7 @@ import org.hibernate.generator.EventType;
  * available_quantity is a MySQL generated column (read-only).
  */
 @Entity
+@DynamicUpdate
 @Table(name = "inventory_pool")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -67,5 +69,24 @@ public class InventoryPool {
 	@Version
 	@Column(name = "version", nullable = false)
 	private int version;
+
+	/** Places committed to bookings: held + paid-unallocated + allocated. */
+	public int committedQuantity() {
+		return heldQuantity + paidUnallocatedQuantity + allocatedQuantity;
+	}
+
+	/** Same formula as the generated column, valid before a refresh. */
+	public int computedAvailable() {
+		return totalQuantity - committedQuantity();
+	}
+
+	/** Caller holds the row lock and has checked the result against committedQuantity(). */
+	public void adjustTotal(int delta) {
+		int next = totalQuantity + delta;
+		if (next < committedQuantity()) {
+			throw new IllegalStateException("total below commitments");
+		}
+		this.totalQuantity = next;
+	}
 
 }
