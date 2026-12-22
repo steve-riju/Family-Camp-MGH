@@ -21,6 +21,16 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
+        path: 'bookings',
+        title: 'Bookings',
+        loadComponent: () => import('./bookings/bookings-list.component').then((m) => m.BookingsListComponent),
+      },
+      {
+        path: 'bookings/:reference',
+        title: 'Booking',
+        loadComponent: () => import('./bookings/booking-detail.component').then((m) => m.BookingDetailComponent),
+      },
+      {
         path: 'settings/event',
         title: 'Event settings',
         loadComponent: () => import('./settings/event-settings.component').then((m) => m.EventSettingsComponent),

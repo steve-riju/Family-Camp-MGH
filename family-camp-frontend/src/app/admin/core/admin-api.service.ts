@@ -1,11 +1,15 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../core/api/api-response';
 import {
+  BookingDetail,
+  BookingFilters,
+  BookingPage,
   Building,
+  ContactDetails,
   BuildingInput,
   CampSettings,
   DashboardSummary,
@@ -29,6 +33,24 @@ export class AdminApiService {
   // dashboard
   getDashboardSummary(): Observable<DashboardSummary> {
     return this.get<DashboardSummary>('/dashboard/summary');
+  }
+
+  // bookings
+  getBookings(filters: BookingFilters, page: number, size: number): Observable<BookingPage> {
+    const params = bookingParams(filters).set('page', page).set('size', size);
+    return this.unwrap(this.http.get<ApiResponse<BookingPage>>(`${this.base}/bookings`, { params }));
+  }
+  getBooking(reference: string): Observable<BookingDetail> {
+    return this.get<BookingDetail>(`/bookings/${encodeURIComponent(reference)}`);
+  }
+  /** Audited on the server (CONTACT_REVEALED). */
+  revealContact(reference: string): Observable<ContactDetails> {
+    return this.post<ContactDetails>(`/bookings/${encodeURIComponent(reference)}/contact`, {});
+  }
+  /** XLSX of the filtered list; audited on the server (REPORT_EXPORTED). */
+  exportBookings(filters: BookingFilters, includeContact: boolean): Observable<HttpResponse<Blob>> {
+    const params = bookingParams(filters).set('includeContact', includeContact);
+    return this.http.get(`${this.base}/bookings/export`, { params, responseType: 'blob', observe: 'response' });
   }
 
   // settings
@@ -100,4 +122,15 @@ export class AdminApiService {
   private unwrap<T>(source: Observable<ApiResponse<T>>): Observable<T> {
     return source.pipe(map((r) => r.data as T));
   }
+}
+
+/** Only non-empty filters become query parameters. */
+export function bookingParams(f: BookingFilters): HttpParams {
+  let p = new HttpParams();
+  for (const [k, v] of Object.entries(f)) {
+    if (v !== undefined && v !== null && v !== '' && v !== false) {
+      p = p.set(k, String(v));
+    }
+  }
+  return p;
 }

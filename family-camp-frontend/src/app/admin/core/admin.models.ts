@@ -227,3 +227,106 @@ export interface DashboardPoolNight {
   requestedUnderReview: number;
   consistent: boolean;
 }
+
+// ------------------------------------------------------------------ bookings (docs/06 §4)
+
+export type AdminBookingStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'PAYMENT_REVIEW' | 'CANCELLED';
+
+/** List/export filters; the export uses exactly the same object so it matches the screen. */
+export interface BookingFilters {
+  q?: string;
+  status?: AdminBookingStatus | '';
+  paymentStatus?: string;
+  includeUnpaid?: boolean;
+  accommodation?: 'ANY' | 'NONE' | 'BED' | 'MAT' | '';
+  night?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  sort?: string;
+}
+
+export interface BookingRow {
+  reference: string;
+  bookingStatus: AdminBookingStatus;
+  paymentStatus: string;
+  maskedMobile: string;
+  leadName: string | null;
+  leadChurch: string | null;
+  leadPlace: string | null;
+  participants: number;
+  adults: number;
+  children: number;
+  accommodationNights: number;
+  payable: number;
+  paid: number;
+  openReview: boolean;
+  createdAt: string;
+  confirmedAt: string | null;
+}
+
+export interface BookingPage {
+  items: BookingRow[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface BookingDetail {
+  reference: string;
+  bookingStatus: AdminBookingStatus;
+  paymentStatus: string;
+  maskedMobile: string;
+  maskedAdditionalMobile: string | null;
+  maskedEmail: string | null;
+  preferredLanguage: string;
+  termsVersion: string | null;
+  termsAcceptedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  version: number;
+  totals: { revision: number; registration: number; accommodationGross: number; accommodationSubsidy: number; payable: number };
+  financials: { captured: number; manualCollected: number; refunded: number; balance: number };
+  participants: {
+    fullName: string;
+    age: number;
+    ageCategory: 'CHILD' | 'ADULT';
+    gender: 'MALE' | 'FEMALE';
+    churchName: string;
+    place: string;
+    status: string;
+    attendanceDates: string[];
+    accommodationType: 'BED' | 'MAT' | null;
+    matDormitory: 'MALE' | 'FEMALE' | null;
+    accommodationPreference: string | null;
+    nights: { night: string; type: string; pool: string; status: string; room: string | null }[];
+    charge: { registrationFee: number; accommodationGross: number; accommodationSubsidy: number; accommodationNet: number; payable: number } | null;
+  }[];
+  paymentAttempts: {
+    attemptNo: number;
+    orderStatus: string;
+    providerOrderId: string | null;
+    amount: number;
+    createdAt: string;
+    transactions: {
+      providerPaymentId: string;
+      status: string;
+      amount: number;
+      method: string | null;
+      verifiedVia: string | null;
+      applicationResult: string | null;
+      errorCode: string | null;
+      createdAt: string;
+    }[];
+  }[];
+  reviewCases: { id: number; reason: string; status: string; resolution: string | null; resolutionNote: string | null; createdAt: string; resolvedAt: string | null }[];
+  emails: { template: string; status: string; attempts: number; createdAt: string; sentAt: string | null }[];
+  history: { at: string; actor: string; action: string; reason: string | null }[];
+}
+
+export interface ContactDetails {
+  primaryMobile: string;
+  additionalMobile: string | null;
+  email: string | null;
+}

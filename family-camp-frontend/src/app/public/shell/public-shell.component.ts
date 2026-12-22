@@ -37,7 +37,10 @@ import { HelpContactsComponent } from './help-contacts.component';
     <footer class="site-footer">
       <div class="site-footer__inner">
         <app-help-contacts />
-        <p>{{ 'footer.organiser' | translate }}</p>
+        <div class="site-footer__bottom">
+          <p>{{ 'footer.organiser' | translate }}</p>
+          <a routerLink="/admin" class="footer-admin"><mat-icon aria-hidden="true">admin_panel_settings</mat-icon>{{ 'footer.admin' | translate }}</a>
+        </div>
       </div>
     </footer>
   `,

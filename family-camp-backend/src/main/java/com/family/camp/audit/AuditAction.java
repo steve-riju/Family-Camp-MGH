@@ -15,6 +15,8 @@ public final class AuditAction {
     public static final String FLOOR_UPDATED = "FLOOR_UPDATED";
     public static final String ROOM_CREATED = "ROOM_CREATED";
     public static final String ROOM_UPDATED = "ROOM_UPDATED";
+    public static final String CONTACT_REVEALED = "CONTACT_REVEALED";
+    public static final String REPORT_EXPORTED = "REPORT_EXPORTED";
 
     private AuditAction() {
     }
