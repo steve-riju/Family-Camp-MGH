@@ -169,4 +169,11 @@ public class Booking {
 	public void markRefunded(boolean full) {
 		this.paymentStatus = full ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED;
 	}
+
+	/** D9 admin correction of the booking contact (already normalised and validated). */
+	public void updateContact(String primaryMobile, String additionalMobile, String email) {
+		this.primaryMobile = primaryMobile;
+		this.additionalMobile = additionalMobile;
+		this.email = email;
+	}
 }

@@ -142,6 +142,15 @@ public final class AdminPaymentReviewDtos {
             @NotBlank String method,
             @Size(max = 100) String reference,
             @NotNull LocalDateTime receivedAt,
-            @NotBlank @Size(max = 500) String note) {
+            @NotBlank @Size(max = 500) String note,
+            /** Optional: the recorded difference (D9) this money settles. */
+            Long modificationId) {
+    }
+
+    /** A refund recorded against a recorded difference (D9); never initiated by the app. */
+    public record ModificationRefundRequest(
+            @NotNull Long modificationId,
+            @NotNull @Valid RefundInput refund,
+            @NotBlank @Size(max = 1000) String reason) {
     }
 }

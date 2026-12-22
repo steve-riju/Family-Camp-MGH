@@ -8,7 +8,13 @@ import {
   AllocationFilters,
   AllocationQueuePage,
   AllocationView,
+  BookingCancelInput,
   BookingDetail,
+  BookingEditInput,
+  ChangePreview,
+  ChangeResult,
+  Modification,
+  RefundInput,
   BookingFilters,
   BookingPage,
   Building,
@@ -86,6 +92,27 @@ export class AdminApiService {
   }
   markRefundProcessed(id: number, body: { version: number; reference: string | null; processedAt: string; reason: string }): Observable<Refund> {
     return this.post<Refund>(`/refunds/${id}/mark-processed`, body);
+  }
+  // D9 edits and cancellations: preview first, then apply with the version read
+
+  previewBookingEdit(reference: string, body: BookingEditInput): Observable<ChangePreview> {
+    return this.post<ChangePreview>(`/bookings/${encodeURIComponent(reference)}/changes/preview`, body);
+  }
+  editBooking(reference: string, body: BookingEditInput): Observable<ChangeResult> {
+    return this.patch<ChangeResult>(`/bookings/${encodeURIComponent(reference)}`, body);
+  }
+  previewCancellation(reference: string, body: BookingCancelInput): Observable<ChangePreview> {
+    return this.post<ChangePreview>(`/bookings/${encodeURIComponent(reference)}/cancel/preview`, body);
+  }
+  cancelBooking(reference: string, body: BookingCancelInput): Observable<ChangeResult> {
+    return this.post<ChangeResult>(`/bookings/${encodeURIComponent(reference)}/cancel`, body);
+  }
+  /** Only records a refund made outside the app. */
+  recordChangeRefund(reference: string, body: { modificationId: number; refund: RefundInput; reason: string }): Observable<Refund> {
+    return this.post<Refund>(`/bookings/${encodeURIComponent(reference)}/refunds`, body);
+  }
+  waiveDifference(modificationId: number, body: { version: number; reason: string }): Observable<Modification> {
+    return this.post<Modification>(`/bookings/modifications/${modificationId}/waive`, body);
   }
   recordManualCollection(reference: string, body: ManualCollectionInput): Observable<ManualCollection> {
     return this.post<ManualCollection>(`/bookings/${encodeURIComponent(reference)}/manual-collections`, body);

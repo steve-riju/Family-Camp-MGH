@@ -79,6 +79,7 @@ public class ReportService {
             case ACCOMMODATION -> accommodation(f);
             case ROOMS -> rooms(f);
             case STAY -> stay(f);
+            case ALLOCATIONS -> allocations(f);
             case PAYMENTS -> payments(f);
             case SUBSIDIES -> subsidies(f);
             case REFUNDS -> refunds(f);
@@ -301,6 +302,52 @@ public class ReportService {
         return body(List.of("Based on paid accommodation nights, not on attendance days."),
                 List.of(new Stat("One night", (Long) t.get(1), "int"), new Stat("Both nights", (Long) t.get(2), "int")),
                 byType, byAge);
+    }
+
+    private Report allocations(ReportFilters f) {
+        String pool = f.accommodation() == null ? null : switch (f.accommodation()) {
+            case "BED" -> "FAMILY";
+            case "MAT_MALE" -> "MALE";
+            case "MAT_FEMALE" -> "FEMALE";
+            default -> "NONE";
+        };
+        Where aw = new Where().and("a.status = 'ACTIVE'");
+        Where ww = new Where();
+        if (f.night() != null) {
+            aw.and("a.night_date = ?", f.night());
+            ww.and("q.night_date = ?", f.night());
+        }
+        if (pool != null) {
+            aw.and("a.pool_code = ?", pool);
+            ww.and("q.pool_code = ?", pool);
+        }
+        if (f.q() != null) {
+            String l = like(f.q());
+            aw.and("(p.full_name LIKE ? OR b.public_reference LIKE ? OR r.room_code LIKE ? OR bd.name LIKE ?)", l, l, l, l);
+            ww.and("(p.full_name LIKE ? OR q.public_reference LIKE ?)", l, l);
+        }
+        Section rooms = section("Room list", null, List.of(text("Building"), text("Floor"), text("Room"), date("Night"),
+                text("Name"), text("Age group"), code("Gender"), text("Accommodation"), text("Booking"), text("Church"),
+                text("Place")),
+                "SELECT bd.name, f.name, r.room_code, a.night_date, p.full_name, " + AGE_LABEL + ", p.gender, "
+                        + POOL_LABEL.formatted("a.pool_code") + ", b.public_reference, p.church_name, p.place"
+                        + " FROM room_allocation a JOIN room r ON r.id = a.room_id JOIN floor f ON f.id = r.floor_id"
+                        + " JOIN building bd ON bd.id = f.building_id JOIN participant p ON p.id = a.participant_id"
+                        + " JOIN booking b ON b.id = p.booking_id" + aw.sql()
+                        + " ORDER BY bd.sort_order, bd.name, f.sort_order, f.name, r.room_code, a.night_date, p.full_name",
+                aw.args());
+        Section waiting = section("Waiting for a room", "Paid, confirmed nights with no room yet.", List.of(date("Night"),
+                text("Accommodation"), text("Name"), text("Age group"), code("Gender"), text("Booking"), text("Church"),
+                text("Place"), text("Preference")),
+                "SELECT q.night_date, " + POOL_LABEL.formatted("q.pool_code") + ", p.full_name, " + AGE_LABEL
+                        + ", p.gender, q.public_reference, p.church_name, p.place, p.accommodation_preference"
+                        + " FROM v_unallocated_queue q JOIN participant p ON p.id = q.participant_id" + ww.sql()
+                        + " ORDER BY q.night_date, FIELD(q.pool_code, 'FAMILY', 'MALE', 'FEMALE'), q.public_reference, p.sort_order",
+                ww.args());
+        return body(List.of("Personal data: share exports only with people who need them."),
+                List.of(new Stat("Nights with a room", rooms.rows().size(), "int"),
+                        new Stat("Nights waiting", waiting.rows().size(), "int")),
+                rooms, waiting);
     }
 
     // ================================================================ money

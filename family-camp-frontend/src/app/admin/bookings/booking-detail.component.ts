@@ -9,14 +9,16 @@ import { RouterLink } from '@angular/router';
 
 import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
-import { BookingDetail, ContactDetails, ManualCollectionInput, Refund } from '../core/admin.models';
-import { IstPipe, PaisePipe, applyServerErrors } from '../core/format';
-import { ManualCollectionDialogComponent, RefundProcessedDialogComponent } from '../payments/money-dialogs.component';
+import { BookingDetail, ChangeResult, ContactDetails, ManualCollectionInput, Modification, Refund, RefundInput } from '../core/admin.models';
+import { IstPipe, PaisePipe, applyServerErrors, formatPaise } from '../core/format';
+import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.component';
+import { ChangeRefundDialogComponent, ManualCollectionDialogComponent, RefundProcessedDialogComponent } from '../payments/money-dialogs.component';
+import { CancelBookingDialogComponent } from './cancel-booking-dialog.component';
 import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel } from '../core/labels';
 
 /**
- * docs/03 §8 / docs/06 §4 booking detail. Edits and cancellation come with their own approved workflows (D9, R2);
- * refunds are recorded through payment review, manual collections here (A12). Contact details stay masked until the
+ * docs/03 §8 / docs/06 §4 booking detail, with D9 edit and cancel entry points and the recorded differences
+ * (settled by a linked collection or refund record, or waived). Manual collections here (A12). Contact details stay masked until the
  * admin reveals them (audited).
  */
 @Component({
@@ -39,6 +41,12 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
           <span class="chip">Payment: {{ paymentLabel(d.paymentStatus) }}</span>
         </div>
       </header>
+      @if (d.bookingStatus === 'CONFIRMED') {
+        <div class="bd-actions bd-change-actions">
+          <a mat-flat-button color="primary" [routerLink]="['/admin/bookings', d.reference, 'edit']"><mat-icon>edit</mat-icon> Edit booking</a>
+          <button mat-stroked-button type="button" (click)="cancel(d)"><mat-icon>event_busy</mat-icon> Cancel…</button>
+        </div>
+      }
 
       @if (d.bookingStatus === 'PENDING_PAYMENT') {
         <p class="notice">This is an unpaid checkout, not a registration. It is not counted anywhere (A8).</p>
@@ -138,6 +146,37 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
           }
         </ul>
       </section>
+
+      @if (d.modifications.length) {
+        <section class="dash-card">
+          <h2 class="dash-h">Changes by admins</h2>
+          <ul class="bd-list">
+            @for (m of d.modifications; track m.id) {
+              <li class="bd-mod">
+                <span><strong>{{ modLabel(m.type) }}</strong> <span class="muted">by {{ m.modifiedBy }}, {{ m.createdAt | ist }}</span></span>
+                <span class="bd-reason">{{ m.reason }}</span>
+                <span>{{ m.previousPayable | paise }} → {{ m.revisedPayable | paise }}
+                  @if (m.difference > 0) { (+{{ m.difference | paise }}) } @else if (m.difference < 0) { (−{{ -m.difference | paise }}) }</span>
+                <span class="chip" [class.chip--ok]="m.settlementStatus === 'SETTLED' || m.settlementStatus === 'NOT_REQUIRED'"
+                  [class.chip--wait]="m.outstanding > 0">{{ settlementLabel(m) }}</span>
+                @if (m.settlementNote && m.settlementStatus !== 'NOT_REQUIRED') { <span class="muted">{{ m.settlementNote }}</span> }
+                @if (m.outstanding > 0) {
+                  <span class="bd-actions">
+                    @if (m.settlementStatus === 'PENDING_COLLECTION') {
+                      <button mat-stroked-button type="button" (click)="collectFor(d.reference, m)">Record collection</button>
+                    } @else {
+                      <button mat-stroked-button type="button" (click)="refundFor(d.reference, m)">Record refund</button>
+                    }
+                    <button mat-button type="button" (click)="waive(m)">Waive</button>
+                  </span>
+                }
+              </li>
+            }
+          </ul>
+          <p class="muted bd-note">Differences are never charged or refunded automatically. Record money collected or refunded
+            against the change, or waive the rest with a reason.</p>
+        </section>
+      }
 
       <section class="dash-card">
         <h2 class="dash-h">Payments</h2>
@@ -291,6 +330,78 @@ export class BookingDetailComponent implements OnInit {
           });
         }
       });
+  }
+
+  cancel(d: BookingDetail): void {
+    this.dialog.open(CancelBookingDialogComponent, { data: d, width: '560px', maxWidth: '95vw' }).afterClosed()
+      .subscribe((r?: ChangeResult) => {
+        if (r) {
+          this.snack.open(r.difference < 0 ? 'Cancelled. Refund to settle recorded.' : 'Cancelled.', 'OK', { duration: 5000 });
+          this.load();
+        }
+      });
+  }
+
+  collectFor(reference: string, m: Modification): void {
+    this.dialog.open(ManualCollectionDialogComponent, {
+      data: { reference, modificationId: m.id, amountPaise: m.outstanding }, width: '560px', maxWidth: '95vw',
+    }).afterClosed().subscribe((body?: ManualCollectionInput) => {
+      if (body) {
+        this.api.recordManualCollection(reference, body).subscribe({
+          next: () => this.done('Collection recorded.'),
+          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
+        });
+      }
+    });
+  }
+
+  refundFor(reference: string, m: Modification): void {
+    this.dialog.open(ChangeRefundDialogComponent, {
+      data: { reference, modificationId: m.id, amountPaise: m.outstanding }, width: '560px', maxWidth: '95vw',
+    }).afterClosed().subscribe((body?: { modificationId: number; refund: RefundInput; reason: string }) => {
+      if (body) {
+        this.api.recordChangeRefund(reference, body).subscribe({
+          next: () => this.done('Refund recorded.'),
+          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
+        });
+      }
+    });
+  }
+
+  waive(m: Modification): void {
+    const data: ReasonDialogData = {
+      title: 'Waive the difference',
+      message: `${formatPaise(m.outstanding)} will no longer be ${m.settlementStatus === 'PENDING_COLLECTION' ? 'collected' : 'refunded'}.`,
+      confirmLabel: 'Waive', requireReason: true,
+    };
+    this.dialog.open(ReasonDialogComponent, { data, width: '480px', maxWidth: '95vw' }).afterClosed().subscribe((reason?: string) => {
+      if (reason) {
+        this.api.waiveDifference(m.id, { version: m.version, reason }).subscribe({
+          next: () => this.done('Difference waived.'),
+          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
+        });
+      }
+    });
+  }
+
+  private done(message: string): void {
+    this.snack.open(message, 'OK', { duration: 3000 });
+    this.load();
+  }
+
+  modLabel(type: Modification['type']): string {
+    return { EDIT: 'Booking edited', CANCEL_PARTICIPANTS: 'Participants cancelled', CANCEL_BOOKING: 'Booking cancelled',
+      PAYMENT_REVIEW_RESOLUTION: 'Payment review resolved' }[type];
+  }
+
+  settlementLabel(m: Modification): string {
+    switch (m.settlementStatus) {
+      case 'NOT_REQUIRED': return 'No difference';
+      case 'PENDING_COLLECTION': return `${formatPaise(m.outstanding)} to collect`;
+      case 'PENDING_REFUND': return `${formatPaise(m.outstanding)} to refund`;
+      case 'SETTLED': return 'Settled';
+      default: return 'Waived';
+    }
   }
 
   openReviews() {

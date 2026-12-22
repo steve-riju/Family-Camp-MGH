@@ -46,6 +46,8 @@ public class EmailRenderer {
             case BOOKING_CONFIRMATION -> Optional.of(confirmation(c));
             case PAYMENT_RECEIPT -> receipt(c, trailingId(dedupeKey));
             case ROOM_ALLOCATION -> Optional.of(rooms(c));
+            case BOOKING_MODIFIED -> changed(c, trailingId(dedupeKey));
+            case BOOKING_CANCELLED -> cancelled(c, trailingId(dedupeKey));
             default -> Optional.empty();
         };
     }
@@ -127,6 +129,80 @@ public class EmailRenderer {
         b.para("Room details can change before the camp. You can always check the latest details on the camp "
                 + "website using your registered mobile number.");
         return b.build(subject);
+    }
+
+    /** D9: the booking was changed by the organisers. Shows the current booking and the recorded difference. */
+    private Optional<Message> changed(Context c, Long modificationId) {
+        Optional<long[]> diff = difference(c, modificationId);
+        if (diff.isEmpty()) {
+            return Optional.empty();
+        }
+        String subject = "Booking updated: " + c.reference + " | " + c.event;
+        Body b = new Body(c);
+        b.para("The organisers have updated your booking for " + c.event + ". Here are the current details.");
+        b.facts(amounts(c, diff.get()), "New total", rupees(c.payable));
+        if (c.people.isEmpty()) {
+            b.para("No one is registered on this booking now.");
+        } else {
+            b.heading("Participants");
+            b.table(new String[] { "Name", "Attending", "Accommodation" }, peopleRows(c));
+        }
+        differenceNote(b, diff.get()[1] - diff.get()[0]);
+        b.para("You can check your booking at any time on the camp website using your registered mobile number.");
+        return Optional.of(b.build(subject));
+    }
+
+    /** D9: the whole booking was cancelled by the organisers. */
+    private Optional<Message> cancelled(Context c, Long modificationId) {
+        Optional<long[]> diff = difference(c, modificationId);
+        if (diff.isEmpty()) {
+            return Optional.empty();
+        }
+        String subject = "Booking cancelled: " + c.reference + " | " + c.event;
+        Body b = new Body(c);
+        b.para("Your booking for " + c.event + " has been cancelled by the organisers.");
+        b.facts(Map.of("Booking reference", c.reference), null, null);
+        differenceNote(b, diff.get()[1] - diff.get()[0]);
+        return Optional.of(b.build(subject));
+    }
+
+    /** [previous, revised] payable for the change, or empty if the change is not this booking's. */
+    private Optional<long[]> difference(Context c, Long modificationId) {
+        if (modificationId == null) {
+            return Optional.empty();
+        }
+        return jdbc.query("SELECT previous_payable_paise, revised_payable_paise FROM booking_modification "
+                + "WHERE id = ? AND booking_id = ?", (rs, i) -> new long[] { rs.getLong(1), rs.getLong(2) },
+                modificationId, c.bookingId).stream().findFirst();
+    }
+
+    private static Map<String, String> amounts(Context c, long[] diff) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        facts.put("Booking reference", c.reference);
+        if (diff[0] != diff[1]) {
+            facts.put("Previous total", rupees(diff[0]));
+        }
+        return facts;
+    }
+
+    /** No promises: the difference is settled manually by the organisers (D9). */
+    private static void differenceNote(Body b, long difference) {
+        if (difference > 0) {
+            b.para("The new total is " + rupees(difference) + " more than before. The organisers will contact you "
+                    + "about paying the difference.");
+        } else if (difference < 0) {
+            b.para("The new total is " + rupees(-difference) + " less than before. The organisers will contact you "
+                    + "about the difference.");
+        }
+    }
+
+    private static List<String[]> peopleRows(Context c) {
+        List<String[]> rows = new ArrayList<>();
+        for (Person p : c.people) {
+            rows.add(new String[] { p.name, days(p.days), p.accommodation == null ? "None" : p.accommodation
+                    + " (" + nights(p.nights.keySet()) + ")" });
+        }
+        return rows;
     }
 
     // ------------------------------------------------------------------ data

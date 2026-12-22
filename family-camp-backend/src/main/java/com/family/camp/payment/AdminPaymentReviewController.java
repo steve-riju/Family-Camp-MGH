@@ -56,6 +56,12 @@ public class AdminPaymentReviewController {
         return ApiResponse.ok(reviews.markRefundProcessed(id, req));
     }
 
+    @PostMapping("/bookings/{reference}/refunds")
+    public ApiResponse<Refund> recordRefund(@PathVariable String reference,
+            @Valid @RequestBody AdminPaymentReviewDtos.ModificationRefundRequest req) {
+        return ApiResponse.ok(reviews.recordModificationRefund(reference, req));
+    }
+
     @PostMapping("/bookings/{reference}/manual-collections")
     public ApiResponse<ManualCollectionView> recordCollection(@PathVariable String reference,
             @Valid @RequestBody ManualCollectionRequest req) {

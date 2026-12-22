@@ -58,6 +58,7 @@ public final class AdminBookingDtos {
             List<com.family.camp.payment.AdminPaymentReviewDtos.Refund> refunds,
             List<com.family.camp.payment.AdminPaymentReviewDtos.ManualCollectionView> manualCollections,
             List<EmailStatus> emails,
+            List<BookingChangeDtos.ModificationView> modifications,
             List<HistoryEntry> history) {
     }
 
@@ -70,6 +71,7 @@ public final class AdminBookingDtos {
     }
 
     public record ParticipantDetail(
+            long id,
             String fullName,
             int age,
             String ageCategory,

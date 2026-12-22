@@ -328,7 +328,7 @@ public class AllocationService {
             after.put("night", a.getNightDate().toString());
             after.put("type", a.getAccommodationType().name());
             after.put("room", label);
-            audit.recordAdmin(AuditAction.ROOM_ALLOCATED, "room_allocation", a.getId(), note, null, after);
+            audit.recordAdminForBooking(bookingOf(a.getParticipantId()), AuditAction.ROOM_ALLOCATED, "room_allocation", a.getId(), note, null, after);
             views.add(view(a, label));
         }
         queueRoomEmails(entitlements.stream().map(ParticipantAccommodationNight::getParticipantId).toList(),
@@ -373,7 +373,7 @@ public class AllocationService {
         em.flush();
         String from = label(oldRoomId);
         String to = label(target.getId());
-        audit.recordAdmin(AuditAction.ROOM_REALLOCATED, "room_allocation", next.getId(), reason,
+        audit.recordAdminForBooking(bookingOf(n.getParticipantId()), AuditAction.ROOM_REALLOCATED, "room_allocation", next.getId(), reason,
                 Map.of("allocationId", old.getId(), "room", from, "night", n.getNightDate().toString()),
                 Map.of("allocationId", next.getId(), "room", to, "night", n.getNightDate().toString()));
         queueRoomEmails(List.of(n.getParticipantId()), "alloc:" + next.getId());
@@ -402,10 +402,14 @@ public class AllocationService {
         a.release(adminId, clock.instant(), reason, null);
         pool.unallocate(1);
         em.flush();
-        audit.recordAdmin(AuditAction.ROOM_ALLOCATION_RELEASED, "room_allocation", a.getId(), reason,
+        audit.recordAdminForBooking(bookingOf(a.getParticipantId()), AuditAction.ROOM_ALLOCATION_RELEASED, "room_allocation", a.getId(), reason,
                 Map.of("room", label(roomId), "night", a.getNightDate().toString(), "participantId", a.getParticipantId()),
                 Map.of("status", "RELEASED"));
         queueRoomEmails(List.of(a.getParticipantId()), "release:" + a.getId());
+    }
+
+    private Long bookingOf(Long participantId) {
+        return jdbc.queryForObject("SELECT booking_id FROM participant WHERE id = ?", Long.class, participantId);
     }
 
     /** D7 (approved: on each change): one room-details email per affected booking that gave an email address. */

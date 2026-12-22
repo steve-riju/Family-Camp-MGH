@@ -80,7 +80,7 @@ describe('BookingDetailComponent', () => {
     confirmedAt: null, cancelledAt: null, version: 1,
     totals: { revision: 1, registration: 30000, accommodationGross: 60000, accommodationSubsidy: 30000, payable: 60000 },
     financials: { captured: 60000, manualCollected: 0, refunded: 0, balance: 0 },
-    participants: [], paymentAttempts: [], reviewCases: [], refunds: [], manualCollections: [], emails: [], history: [],
+    participants: [], paymentAttempts: [], reviewCases: [], refunds: [], manualCollections: [], emails: [], modifications: [], history: [],
   } as BookingDetail;
 
   it('keeps contact masked until the admin asks, then shows the revealed details', () => {
@@ -100,10 +100,37 @@ describe('BookingDetailComponent', () => {
     expect(el.textContent).toContain('Settled');
     expect(api.revealContact).not.toHaveBeenCalled();
 
-    (el.querySelector('button.mat-mdc-outlined-button') as HTMLButtonElement).click();
+    const show = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Show full contact details'))!;
+    show.click();
     f.detectChanges();
     expect(api.revealContact).toHaveBeenCalledWith('FC27-ABC234');
     expect(el.textContent).toContain('+919876543210');
     expect(el.textContent).toContain('anita@example.com');
+  });
+
+  it('offers edit and cancel only on confirmed bookings and lists recorded differences', () => {
+    const api = jasmine.createSpyObj<AdminApiService>('AdminApiService', ['getBooking']);
+    api.getBooking.and.returnValue(of({ ...DETAIL, modifications: [{
+      id: 7, type: 'CANCEL_PARTICIPANTS', reason: 'Cannot come', previousPayable: 60000, revisedPayable: 45000, difference: -15000,
+      settlementStatus: 'PENDING_REFUND', outstanding: 5000, settlementNote: null, modifiedBy: 'Admin',
+      createdAt: '2026-12-22T11:00:00+05:30', settledAt: null, version: 1,
+    }] } as BookingDetail));
+    TestBed.configureTestingModule({
+      imports: [BookingDetailComponent],
+      providers: [provideNoopAnimations(), provideRouter([]), { provide: AdminApiService, useValue: api }],
+    });
+    const f = TestBed.createComponent(BookingDetailComponent);
+    f.componentRef.setInput('reference', 'FC27-ABC234');
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Edit booking');
+    expect(el.textContent).toContain('Participants cancelled');
+    expect(el.textContent).toContain('₹50.00 to refund');
+    expect(el.textContent).toContain('Record refund');
+
+    api.getBooking.and.returnValue(of({ ...DETAIL, bookingStatus: 'CANCELLED' } as BookingDetail));
+    f.componentInstance.load();
+    f.detectChanges();
+    expect(el.textContent).not.toContain('Edit booking');
   });
 });

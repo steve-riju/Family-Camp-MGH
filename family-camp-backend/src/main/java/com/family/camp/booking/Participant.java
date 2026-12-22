@@ -116,4 +116,28 @@ public class Participant {
 		this.accommodationType = null;
 		this.matDormitory = null;
 	}
+
+	/** D9 admin correction; identity (id, booking, sort order) never changes. */
+	public void update(String fullName, short enteredAge, AgeCategory ageCategory, Gender gender, String churchName,
+			String place, AccommodationType accommodationType, Gender matDormitory, String accommodationPreference) {
+		this.fullName = fullName;
+		this.enteredAge = enteredAge;
+		this.ageCategory = ageCategory;
+		this.gender = gender;
+		this.churchName = churchName;
+		this.place = place;
+		this.accommodationType = accommodationType;
+		this.matDormitory = matDormitory;
+		this.accommodationPreference = accommodationPreference;
+	}
+
+	public boolean isActive() {
+		return participantStatus == Status.ACTIVE;
+	}
+
+	/** Admin cancellation (docs/05 §9); the row is kept for history. */
+	public void cancel(Instant now) {
+		this.participantStatus = Status.CANCELLED;
+		this.cancelledAt = now;
+	}
 }

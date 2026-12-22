@@ -36,20 +36,28 @@ public class AuditService {
     public AuditLog recordAdmin(String action, String entityType, Object entityId, String reason,
             Map<String, ?> before, Map<String, ?> after) {
         AdminPrincipal admin = CurrentAdmin.require();
-        return save(AuditLog.ActorType.ADMIN, admin.id(), action, entityType, entityId, reason, before, after);
+        return save(AuditLog.ActorType.ADMIN, admin.id(), action, entityType, entityId, null, reason, before, after);
+    }
+
+    /** Audit an admin action on one booking; it appears in that booking's history. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public AuditLog recordAdminForBooking(Long bookingId, String action, String entityType, Object entityId, String reason,
+            Map<String, ?> before, Map<String, ?> after) {
+        AdminPrincipal admin = CurrentAdmin.require();
+        return save(AuditLog.ActorType.ADMIN, admin.id(), action, entityType, entityId, bookingId, reason, before, after);
     }
 
     /** Audit an action performed by the system itself (e.g. bootstrap, scheduled jobs). */
     @Transactional(propagation = Propagation.MANDATORY)
     public AuditLog recordSystem(String action, String entityType, Object entityId, String reason,
             Map<String, ?> before, Map<String, ?> after) {
-        return save(AuditLog.ActorType.SYSTEM, null, action, entityType, entityId, reason, before, after);
+        return save(AuditLog.ActorType.SYSTEM, null, action, entityType, entityId, null, reason, before, after);
     }
 
     private AuditLog save(AuditLog.ActorType actor, Long adminId, String action, String entityType, Object entityId,
-            String reason, Map<String, ?> before, Map<String, ?> after) {
+            Long bookingId, String reason, Map<String, ?> before, Map<String, ?> after) {
         AuditLog log = new AuditLog(actor, adminId, action, entityType, entityId == null ? null : entityId.toString(),
-                null, reason, toJson(before), toJson(after), RequestIdFilter.currentRequestId(),
+                bookingId, reason, toJson(before), toJson(after), RequestIdFilter.currentRequestId(),
                 hashing.hash(ClientIp.current()));
         return repository.save(log);
     }

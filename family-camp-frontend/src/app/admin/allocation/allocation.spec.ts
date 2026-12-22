@@ -1,3 +1,4 @@
+import { HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -103,5 +104,25 @@ describe('RoomDialogComponent', () => {
     c.text = 'Quieter room';
     c.submit();
     expect(ref.close).toHaveBeenCalledWith({ roomId: 4, accommodationNightIds: [11], text: 'Quieter room' });
+  });
+});
+
+describe('AllocationComponent export', () => {
+  it('downloads the room allocation list with the current filters', () => {
+    const api = jasmine.createSpyObj<AdminApiService>('AdminApiService', ['getAllocationQueue', 'exportReport']);
+    api.getAllocationQueue.and.returnValue(of(PAGE));
+    api.exportReport.and.returnValue(of(new HttpResponse<Blob>({ body: new Blob(['x']) })));
+    TestBed.configureTestingModule({
+      imports: [AllocationComponent],
+      providers: [provideNoopAnimations(), provideRouter([]), { provide: AdminApiService, useValue: api }],
+    });
+    const f = TestBed.createComponent(AllocationComponent);
+    f.detectChanges();
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:x');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+    f.componentInstance.filters = { show: 'waiting', pool: 'MALE', night: '2027-01-15', q: 'ravi' };
+    f.componentInstance.download('xlsx');
+    expect(api.exportReport).toHaveBeenCalledWith('allocations',
+      { accommodation: 'MAT_MALE', night: '2027-01-15', q: 'ravi' }, 'xlsx');
   });
 });

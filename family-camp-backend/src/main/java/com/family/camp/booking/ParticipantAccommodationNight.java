@@ -91,4 +91,12 @@ public class ParticipantAccommodationNight {
 		}
 		this.status = next;
 	}
+
+	/** Admin edit or cancellation (docs/17 §3.4): CONFIRMED → CANCELLED; the caller releases the counter. */
+	public void cancelByAdmin() {
+		if (status != Status.CONFIRMED) {
+			throw new IllegalStateException("night " + id + " cannot be cancelled from " + status);
+		}
+		this.status = Status.CANCELLED;
+	}
 }

@@ -24,7 +24,7 @@ import {
   RoomOption,
 } from '../core/admin.models';
 import { applyServerErrors } from '../core/format';
-import { dayMonth, poolLabel } from '../core/labels';
+import { dayMonth, poolLabel, saveBlob } from '../core/labels';
 import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.component';
 import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-dialog.component';
 
@@ -46,10 +46,16 @@ import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-di
       }
     </div>
 
+    <div class="al-toolbar">
     <mat-button-toggle-group [(ngModel)]="view" aria-label="View" hideSingleSelectionIndicator class="al-view" (change)="viewChanged()">
       <mat-button-toggle value="people">People</mat-button-toggle>
       <mat-button-toggle value="rooms">Rooms</mat-button-toggle>
     </mat-button-toggle-group>
+      <div class="rp-actions">
+        <button mat-stroked-button type="button" (click)="download('xlsx')" [disabled]="downloading()"><mat-icon>download</mat-icon> Excel</button>
+        <button mat-stroked-button type="button" (click)="download('csv')" [disabled]="downloading()"><mat-icon>download</mat-icon> CSV</button>
+      </div>
+    </div>
 
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
@@ -200,6 +206,7 @@ export class AllocationComponent implements OnInit {
 
   view: 'people' | 'rooms' = 'people';
   roomPool = 'FAMILY';
+  readonly downloading = signal(false);
   filters: AllocationFilters = { show: 'waiting', pool: '', night: '', q: '' };
   private size = 25;
 
@@ -310,6 +317,24 @@ export class AllocationComponent implements OnInit {
           });
         }
       });
+  }
+
+  /** Room list and waiting list for the current pool/night/search; audited on the server (REPORT_EXPORTED). */
+  download(format: 'xlsx' | 'csv'): void {
+    const pool = this.view === 'rooms' ? this.roomPool : this.filters.pool;
+    const accommodation = ({ FAMILY: 'BED', MALE: 'MAT_MALE', FEMALE: 'MAT_FEMALE' } as Record<string, string>)[pool] ?? '';
+    const filters = this.view === 'rooms' ? { accommodation } : { accommodation, night: this.filters.night, q: this.filters.q };
+    this.downloading.set(true);
+    this.api.exportReport('allocations', filters, format).subscribe({
+      next: (res) => {
+        this.downloading.set(false);
+        saveBlob(res.body as Blob, res.headers.get('Content-Disposition'), `family-camp-allocations.${format}`);
+      },
+      error: () => {
+        this.downloading.set(false);
+        this.error.set('The download could not be created. Try again.');
+      },
+    });
   }
 
   partial(pp: AllocationParticipant): boolean {

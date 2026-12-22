@@ -26,6 +26,10 @@ public final class AuditAction {
     public static final String ROOM_REALLOCATED = "ROOM_REALLOCATED";
     public static final String ROOM_ALLOCATION_RELEASED = "ROOM_ALLOCATION_RELEASED";
     public static final String EMAIL_RETRIED = "EMAIL_RETRIED";
+    public static final String BOOKING_EDITED = "BOOKING_EDITED";
+    public static final String BOOKING_CANCELLED = "BOOKING_CANCELLED";
+    public static final String PARTICIPANTS_CANCELLED = "PARTICIPANTS_CANCELLED";
+    public static final String DIFFERENCE_WAIVED = "DIFFERENCE_WAIVED";
 
     private AuditAction() {
     }

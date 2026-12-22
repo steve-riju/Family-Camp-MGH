@@ -289,6 +289,7 @@ export interface BookingDetail {
   totals: { revision: number; registration: number; accommodationGross: number; accommodationSubsidy: number; payable: number };
   financials: { captured: number; manualCollected: number; refunded: number; balance: number };
   participants: {
+    id: number;
     fullName: string;
     age: number;
     ageCategory: 'CHILD' | 'ADULT';
@@ -323,6 +324,7 @@ export interface BookingDetail {
   reviewCases: { id: number; reason: string; status: string; resolution: string | null; resolutionNote: string | null; createdAt: string; resolvedAt: string | null }[];
   refunds: Refund[];
   manualCollections: ManualCollection[];
+  modifications: Modification[];
   emails: { id: number; template: string; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null }[];
   history: { at: string; actor: string; action: string; reason: string | null }[];
 }
@@ -459,6 +461,75 @@ export interface ManualCollectionInput {
   reference: string | null;
   receivedAt: string;
   note: string;
+  /** The recorded difference (D9) this money settles. */
+  modificationId?: number | null;
+}
+
+// ---- D9 edits and cancellations
+
+export interface Modification {
+  id: number;
+  type: 'EDIT' | 'CANCEL_PARTICIPANTS' | 'CANCEL_BOOKING' | 'PAYMENT_REVIEW_RESOLUTION';
+  reason: string;
+  previousPayable: number;
+  revisedPayable: number;
+  difference: number;
+  settlementStatus: 'NOT_REQUIRED' | 'PENDING_COLLECTION' | 'PENDING_REFUND' | 'SETTLED' | 'WAIVED';
+  outstanding: number;
+  settlementNote: string | null;
+  modifiedBy: string;
+  createdAt: string;
+  settledAt: string | null;
+  version: number;
+}
+
+export interface ParticipantEditInput {
+  participantId: number | null;
+  fullName: string;
+  age: number;
+  gender: 'MALE' | 'FEMALE';
+  churchName: string;
+  place: string;
+  attendanceDates: string[];
+  accommodationType: 'BED' | 'MAT' | null;
+  matDormitory: 'MALE' | 'FEMALE' | null;
+  accommodationNights: string[];
+  accommodationPreference: string | null;
+}
+
+/** Leave all three contact fields null to keep the current contact details. */
+export interface BookingEditInput {
+  version: number;
+  reason: string;
+  primaryMobile: string | null;
+  additionalMobile: string | null;
+  email: string | null;
+  participants: ParticipantEditInput[];
+}
+
+/** participantIds empty = the whole booking. */
+export interface BookingCancelInput {
+  version: number;
+  reason: string;
+  participantIds: number[];
+}
+
+export interface ChangePreview {
+  previousPayable: number;
+  revisedPayable: number;
+  difference: number;
+  settlement: 'NOT_REQUIRED' | 'PENDING_COLLECTION' | 'PENDING_REFUND';
+  changes: string[];
+  roomsReleased: string[];
+  unavailable: string[];
+  canApply: boolean;
+}
+
+export interface ChangeResult {
+  modificationId: number;
+  difference: number;
+  settlement: string;
+  preview: ChangePreview;
 }
 
 export interface AdminNotification {

@@ -607,3 +607,20 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .rp-table tfoot td { font-weight: 700; border-top: 2px solid var(--leaf); border-bottom: 0; }
 .rp-more { margin-top: 8px; }
 .bd-email-error { flex-basis: 100%; color: var(--kumkum); }
+.al-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 12px; } .al-toolbar .al-view { margin: 0; }
+
+/* booking edit / cancel (D9) */
+.bd-change-actions { margin-top: 12px; }
+.bd-list li.bd-mod { flex-direction: column; align-items: flex-start; gap: 4px; }
+.be-people { list-style: none; margin: 8px 0 0; padding: 0; }
+.be-people > li { padding: 14px 0; border-top: 1px solid var(--line); }
+.be-people > li:first-child { border-top: 0; }
+.be-person__head { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.be-days { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 0 12px; }
+.be-days legend { color: var(--ink-soft); font-size: 0.9rem; padding: 0; }
+.be-wide { width: 100%; }
+.be-h3 { margin: 12px 0 4px; font-size: 0.95rem; }
+.be-list { margin: 4px 0 8px; padding-left: 20px; }
+.be-preview { border-color: var(--leaf-deep); }
+.cx-choice { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
+.cx-people { display: flex; flex-direction: column; margin-bottom: 8px; }

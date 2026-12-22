@@ -300,7 +300,7 @@ public class AdminPaymentReviewService {
         after.put("bookingStatus", booking.getBookingStatus().name());
         after.put("paymentStatus", booking.getPaymentStatus().name());
         after.put("payablePaise", booking.getPayableTotalPaise());
-        audit.recordAdmin(AuditAction.PAYMENT_REVIEW_RESOLVED, "payment_review_case", c.getId(), note, before, after);
+        audit.recordAdminForBooking(booking.getId(), AuditAction.PAYMENT_REVIEW_RESOLVED, "payment_review_case", c.getId(), note, before, after);
         em.flush();
     }
 
@@ -381,10 +381,12 @@ public class AdminPaymentReviewService {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, null, Map.of("refund.status", "must be PENDING or PROCESSED"));
         }
         long amount = in.amountPaise();
-        if (modificationId != null ? amount != caseCap : amount > caseCap) {
+        boolean exact = modificationId != null && caseId != null;
+        if (exact ? amount != caseCap : amount > caseCap) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, null, Map.of("refund.amountPaise",
-                    modificationId != null ? "must equal the difference of " + caseCap + " paise"
-                            : "must not exceed the payment amount of " + caseCap + " paise"));
+                    exact ? "must equal the difference of " + caseCap + " paise"
+                            : modificationId != null ? "must not exceed the " + caseCap + " paise still to refund for this change"
+                                    : "must not exceed the payment amount of " + caseCap + " paise"));
         }
         long held = moneyHeld(booking.getId());
         if (amount > held) {
@@ -399,7 +401,7 @@ public class AdminPaymentReviewService {
                 amount, method, blankToNull(in.reference()), status, note, processedAt, adminId);
         em.persist(refund);
         em.flush();
-        audit.recordAdmin(AuditAction.REFUND_RECORDED, "refund_record", refund.getId(), note, null, refundAudit(refund));
+        audit.recordAdminForBooking(booking.getId(), AuditAction.REFUND_RECORDED, "refund_record", refund.getId(), note, null, refundAudit(refund));
         return refund;
     }
 
@@ -422,19 +424,59 @@ public class AdminPaymentReviewService {
             }
             Map<String, Object> before = refundAudit(r);
             r.markProcessed(blankToNull(req.reference()), pastInstant(req.processedAt(), "processedAt"));
-            if (r.getBookingModificationId() != null) {
-                BookingModification mod = em.find(BookingModification.class, r.getBookingModificationId());
-                if (mod.getSettlementStatus() == BookingModification.SettlementStatus.PENDING_REFUND) {
-                    mod.settle(adminId, now, "Refund " + r.getId() + " processed");
-                }
-            }
             em.flush();
+            if (r.getBookingModificationId() != null) {
+                settleIfRefunded(em.find(BookingModification.class, r.getBookingModificationId()), adminId, now);
+            }
             refreshPaymentStatus(booking);
-            audit.recordAdmin(AuditAction.REFUND_PROCESSED, "refund_record", r.getId(), req.reason().trim(), before,
+            audit.recordAdminForBooking(booking.getId(), AuditAction.REFUND_PROCESSED, "refund_record", r.getId(), req.reason().trim(), before,
                     refundAudit(r));
             em.flush();
             return toView(r);
         });
+    }
+
+    /**
+     * D9: a refund (recorded, never initiated) against a recorded difference. Several partial refunds are allowed up
+     * to the difference; the difference is settled once refunds covering it are marked processed.
+     */
+    public Refund recordModificationRefund(String reference, AdminPaymentReviewDtos.ModificationRefundRequest req) {
+        Long bookingId = jdbc.queryForList("SELECT id FROM booking WHERE public_reference = ?", Long.class,
+                reference == null ? "" : reference.strip().toUpperCase(java.util.Locale.ROOT)).stream().findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        return tx.execute(s -> {
+            Long adminId = CurrentAdmin.require().id();
+            Instant now = clock.instant();
+            Booking booking = locks.lock(Booking.class, bookingId);
+            BookingModification mod = em.find(BookingModification.class, req.modificationId());
+            if (mod == null || !mod.getBookingId().equals(bookingId)) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, null, Map.of("modificationId", "not a change of this booking"));
+            }
+            locks.lock(BookingModification.class, mod.getId());
+            if (mod.getSettlementStatus() != BookingModification.SettlementStatus.PENDING_REFUND) {
+                throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "This change has nothing left to refund.");
+            }
+            long outstanding = mod.getPreviousPayablePaise() - mod.getRevisedPayablePaise() - refundedFor(mod.getId(), false);
+            RefundRecord refund = recordRefund(booking, null, mod.getId(), null, req.refund(), outstanding,
+                    req.reason().trim(), adminId, now);
+            settleIfRefunded(mod, adminId, now);
+            refreshPaymentStatus(booking);
+            return toView(refund);
+        });
+    }
+
+    private void settleIfRefunded(BookingModification mod, Long adminId, Instant now) {
+        if (mod.getSettlementStatus() == BookingModification.SettlementStatus.PENDING_REFUND
+                && refundedFor(mod.getId(), true) >= mod.getPreviousPayablePaise() - mod.getRevisedPayablePaise()) {
+            mod.settle(adminId, now, "Refunded in full");
+            em.flush();
+        }
+    }
+
+    private long refundedFor(long modificationId, boolean processedOnly) {
+        Long v = jdbc.queryForObject("SELECT COALESCE(SUM(amount_paise), 0) FROM refund_record WHERE booking_modification_id = ? "
+                + (processedOnly ? "AND status = 'PROCESSED'" : "AND status IN ('PENDING','PROCESSED')"), Long.class, modificationId);
+        return v == null ? 0 : v;
     }
 
     @Transactional(readOnly = true)

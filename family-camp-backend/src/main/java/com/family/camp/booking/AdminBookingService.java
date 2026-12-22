@@ -74,9 +74,11 @@ public class AdminBookingService {
 
     private final AdminPaymentReviewService reviews;
     private final ManualCollectionService collections;
+    private final BookingChangeService changes;
 
     public AdminBookingService(JdbcTemplate jdbc, AuditService audit, AppProperties props,
-            AdminPaymentReviewService reviews, ManualCollectionService collections) {
+            AdminPaymentReviewService reviews, ManualCollectionService collections, BookingChangeService changes) {
+        this.changes = changes;
         this.jdbc = jdbc;
         this.reviews = reviews;
         this.collections = collections;
@@ -158,7 +160,7 @@ public class AdminBookingService {
                 new Financials(num(fin, "captured_paise"), num(fin, "collected_paise"), num(fin, "refunded_paise"),
                         num(fin, "balance_paise")),
                 participants(id, revision), paymentAttempts(id), reviewCases(id), reviews.refunds(id), collections.list(id),
-                emails(id), history(id));
+                emails(id), changes.modifications(id), history(id));
     }
 
     /** Full contact details for one booking; every reveal is audited (docs/06 §4: masked by default). */
@@ -185,7 +187,7 @@ public class AdminBookingService {
         jdbc.update("""
                 UPDATE email_outbox SET status = 'PENDING', attempt_count = 0, next_attempt_at = CURRENT_TIMESTAMP(3),
                        locked_until = NULL, last_error = NULL WHERE id = ?""", emailId);
-        audit.recordAdmin(AuditAction.EMAIL_RETRIED, "email_outbox", emailId, null, Map.of("status", status.get(0)),
+        audit.recordAdminForBooking(bookingId, AuditAction.EMAIL_RETRIED, "email_outbox", emailId, null, Map.of("status", status.get(0)),
                 Map.of("status", "PENDING"));
     }
 
@@ -236,7 +238,7 @@ public class AdminBookingService {
                   FROM participant WHERE booking_id = ? ORDER BY sort_order, id""",
                 (rs, i) -> {
                     long pid = rs.getLong("id");
-                    return new ParticipantDetail(rs.getString("full_name"), rs.getInt("entered_age"),
+                    return new ParticipantDetail(pid, rs.getString("full_name"), rs.getInt("entered_age"),
                             rs.getString("age_category"), rs.getString("gender"), rs.getString("church_name"),
                             rs.getString("place"), rs.getString("participant_status"),
                             attendance.getOrDefault(pid, List.of()), rs.getString("accommodation_type"),

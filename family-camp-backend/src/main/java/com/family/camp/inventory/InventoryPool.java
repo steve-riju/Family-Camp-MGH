@@ -133,4 +133,20 @@ public class InventoryPool {
 		this.allocatedQuantity -= n;
 		this.paidUnallocatedQuantity += n;
 	}
+
+	/** Paid place without a room given up (admin edit or cancellation): paid-unallocated −n. */
+	public void releasePaid(int n) {
+		if (paidUnallocatedQuantity < n) {
+			throw new IllegalStateException("pool " + id + " has fewer than " + n + " paid-unallocated places");
+		}
+		this.paidUnallocatedQuantity -= n;
+	}
+
+	/** Allocated place given up together with its room (admin edit or cancellation): allocated −n. */
+	public void releaseAllocated(int n) {
+		if (allocatedQuantity < n) {
+			throw new IllegalStateException("pool " + id + " has fewer than " + n + " allocated places");
+		}
+		this.allocatedQuantity -= n;
+	}
 }

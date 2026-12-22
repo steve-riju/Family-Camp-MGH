@@ -105,4 +105,19 @@ public class BookingModification {
 		this.settledAt = now;
 		this.settlementNote = note;
 	}
+
+	public boolean isPending() {
+		return settlementStatus == SettlementStatus.PENDING_COLLECTION || settlementStatus == SettlementStatus.PENDING_REFUND;
+	}
+
+	/** The admin decided the remaining difference will not be collected or refunded (reason kept). */
+	public void waive(Long adminId, Instant now, String note) {
+		if (!isPending()) {
+			throw new IllegalStateException("modification " + id + " is not pending");
+		}
+		this.settlementStatus = SettlementStatus.WAIVED;
+		this.settledBy = adminId;
+		this.settledAt = now;
+		this.settlementNote = note;
+	}
 }

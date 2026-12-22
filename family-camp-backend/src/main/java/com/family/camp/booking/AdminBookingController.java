@@ -11,7 +11,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,17 +23,22 @@ import com.family.camp.booking.AdminBookingDtos.BookingPage;
 import com.family.camp.booking.AdminBookingDtos.ContactDetails;
 import com.family.camp.common.response.ApiResponse;
 
+import jakarta.validation.Valid;
+
 /** docs/10 §4.2 admin bookings: search, detail, audited contact reveal and XLSX export. ROLE_ADMIN. */
 @RestController
 @RequestMapping("/api/v1/admin/bookings")
 public class AdminBookingController {
+
+    private final BookingChangeService changes;
 
     static final MediaType XLSX = MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private final AdminBookingService service;
     private final BookingExportService exports;
 
-    public AdminBookingController(AdminBookingService service, BookingExportService exports) {
+    public AdminBookingController(AdminBookingService service, BookingExportService exports, BookingChangeService changes) {
+        this.changes = changes;
         this.service = service;
         this.exports = exports;
     }
@@ -77,6 +84,38 @@ public class AdminBookingController {
     @GetMapping("/{reference}")
     public ApiResponse<BookingDetail> detail(@PathVariable String reference) {
         return ApiResponse.ok(service.detail(reference));
+    }
+
+    // ---- D9 edits and cancellations: preview, then apply with the version read
+
+    @PostMapping("/{reference}/changes/preview")
+    public ApiResponse<BookingChangeDtos.ChangePreview> previewEdit(@PathVariable String reference,
+            @Valid @RequestBody BookingChangeDtos.EditRequest req) {
+        return ApiResponse.ok(changes.previewEdit(reference, req));
+    }
+
+    @PatchMapping("/{reference}")
+    public ApiResponse<BookingChangeDtos.ChangeResult> edit(@PathVariable String reference,
+            @Valid @RequestBody BookingChangeDtos.EditRequest req) {
+        return ApiResponse.ok(changes.applyEdit(reference, req));
+    }
+
+    @PostMapping("/{reference}/cancel/preview")
+    public ApiResponse<BookingChangeDtos.ChangePreview> previewCancel(@PathVariable String reference,
+            @Valid @RequestBody BookingChangeDtos.CancelRequest req) {
+        return ApiResponse.ok(changes.previewCancel(reference, req));
+    }
+
+    @PostMapping("/{reference}/cancel")
+    public ApiResponse<BookingChangeDtos.ChangeResult> cancel(@PathVariable String reference,
+            @Valid @RequestBody BookingChangeDtos.CancelRequest req) {
+        return ApiResponse.ok(changes.applyCancel(reference, req));
+    }
+
+    @PostMapping("/modifications/{id}/waive")
+    public ApiResponse<BookingChangeDtos.ModificationView> waive(@PathVariable long id,
+            @Valid @RequestBody BookingChangeDtos.WaiveRequest req) {
+        return ApiResponse.ok(changes.waive(id, req));
     }
 
     @PostMapping("/{reference}/emails/{emailId}/retry")

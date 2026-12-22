@@ -189,7 +189,7 @@ class ReportFlowTest {
         long paid = payable(a) + payable(b);
 
         JsonNode catalog = json.readTree(mvc.perform(get(R).with(as(admin))).andReturn().getResponse().getContentAsString()).path("data");
-        assertThat(catalog.path("reports")).hasSize(12);
+        assertThat(catalog.path("reports")).hasSize(13);
         assertThat(catalog.path("days")).hasSize(3);
         assertThat(catalog.path("nights")).hasSize(2);
 
@@ -254,6 +254,11 @@ class ReportFlowTest {
         assertThat(section(money, 3).path("totals").get(5).asLong()).isEqualTo(gross - subsidy);
 
         assertThat(stat(report("refunds", ""), "Cancelled bookings")).isZero();
+
+        JsonNode alloc = report("allocations", "");
+        assertThat(stat(alloc, "Nights with a room")).isZero();
+        assertThat(stat(alloc, "Nights waiting")).isEqualTo(3); // Ravi x2 + Anu; the unpaid hold never waits
+        assertThat(column(section(report("allocations", "accommodation=BED"), 1), 2)).containsExactly("Anu");
     }
 
     @Test

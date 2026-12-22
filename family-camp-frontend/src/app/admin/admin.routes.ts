@@ -26,6 +26,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./bookings/bookings-list.component').then((m) => m.BookingsListComponent),
       },
       {
+        path: 'bookings/:reference/edit',
+        title: 'Edit booking',
+        loadComponent: () => import('./bookings/booking-edit.component').then((m) => m.BookingEditComponent),
+      },
+      {
         path: 'bookings/:reference',
         title: 'Booking',
         loadComponent: () => import('./bookings/booking-detail.component').then((m) => m.BookingDetailComponent),

@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.family.camp.audit.AuditAction;
 import com.family.camp.audit.AuditService;
 import com.family.camp.booking.Booking;
+import com.family.camp.booking.BookingModification;
 import com.family.camp.common.exception.BusinessException;
 import com.family.camp.common.exception.ErrorCode;
 import com.family.camp.common.persistence.RowLocks;
@@ -75,18 +76,51 @@ public class ManualCollectionService {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, null, Map.of("receivedAt", "must not be in the future"));
         }
         String ref = req.reference() == null || req.reference().isBlank() ? null : req.reference().trim();
-        ManualCollection mc = new ManualCollection(bookingId, null, req.amountPaise(), method, ref, receivedAt,
-                req.note().trim(), adminId, null);
+        BookingModification mod = null;
+        if (req.modificationId() != null) {
+            mod = pendingModification(bookingId, req.modificationId(), BookingModification.SettlementStatus.PENDING_COLLECTION);
+            long outstanding = mod.getRevisedPayablePaise() - mod.getPreviousPayablePaise() - collectedFor(mod.getId());
+            if (req.amountPaise() > outstanding) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, null,
+                        Map.of("amountPaise", "must not exceed the " + outstanding + " paise still to collect for this change"));
+            }
+        }
+        ManualCollection mc = new ManualCollection(bookingId, mod == null ? null : mod.getId(), req.amountPaise(), method, ref,
+                receivedAt, req.note().trim(), adminId, null);
         em.persist(mc);
         em.flush();
+        if (mod != null && collectedFor(mod.getId()) >= mod.getRevisedPayablePaise() - mod.getPreviousPayablePaise()) {
+            mod.settle(adminId, clock.instant(), "Collected in full");
+            em.flush();
+        }
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("bookingReference", booking.getPublicReference());
         after.put("amountPaise", mc.getAmountPaise());
         after.put("method", method.name());
         after.put("reference", ref);
         after.put("receivedAt", receivedAt.toString());
-        audit.recordAdmin(AuditAction.MANUAL_COLLECTION_RECORDED, "manual_collection", mc.getId(), mc.getNote(), null, after);
+        after.put("bookingModificationId", mod == null ? null : mod.getId());
+        audit.recordAdminForBooking(bookingId, AuditAction.MANUAL_COLLECTION_RECORDED, "manual_collection", mc.getId(), mc.getNote(), null, after);
         return list(bookingId).stream().filter(v -> v.id() == mc.getId()).findFirst().orElseThrow();
+    }
+
+    private BookingModification pendingModification(long bookingId, long modificationId,
+            BookingModification.SettlementStatus expected) {
+        BookingModification mod = em.find(BookingModification.class, modificationId);
+        if (mod == null || mod.getBookingId() != bookingId) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, null, Map.of("modificationId", "not a change of this booking"));
+        }
+        locks.lock(BookingModification.class, modificationId);
+        if (mod.getSettlementStatus() != expected) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "This change has nothing left to collect.");
+        }
+        return mod;
+    }
+
+    private long collectedFor(long modificationId) {
+        Long v = jdbc.queryForObject("SELECT COALESCE(SUM(amount_paise), 0) FROM manual_collection WHERE booking_modification_id = ?",
+                Long.class, modificationId);
+        return v == null ? 0 : v;
     }
 
     @Transactional(readOnly = true)
