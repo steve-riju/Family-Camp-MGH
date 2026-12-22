@@ -44,6 +44,7 @@ import com.family.camp.common.exception.BusinessException;
 import com.family.camp.common.exception.ErrorCode;
 import com.family.camp.common.persistence.RowLocks;
 import com.family.camp.config.AppProperties;
+import com.family.camp.notification.NotificationService;
 import com.family.camp.inventory.AccommodationPool;
 import com.family.camp.inventory.AccommodationType;
 import com.family.camp.inventory.HoldService;
@@ -70,16 +71,18 @@ public class AllocationService {
     private final RowLocks locks;
     private final HoldService holdService;
     private final AuditService audit;
+    private final NotificationService notifications;
     private final Clock clock;
     private final ZoneId zone;
 
     public AllocationService(JdbcTemplate jdbc, EntityManager em, RowLocks locks, HoldService holdService,
-            AuditService audit, Clock clock, AppProperties props) {
+            AuditService audit, NotificationService notifications, Clock clock, AppProperties props) {
         this.jdbc = jdbc;
         this.em = em;
         this.locks = locks;
         this.holdService = holdService;
         this.audit = audit;
+        this.notifications = notifications;
         this.clock = clock;
         this.zone = props.businessZone();
     }
@@ -328,6 +331,8 @@ public class AllocationService {
             audit.recordAdmin(AuditAction.ROOM_ALLOCATED, "room_allocation", a.getId(), note, null, after);
             views.add(view(a, label));
         }
+        queueRoomEmails(entitlements.stream().map(ParticipantAccommodationNight::getParticipantId).toList(),
+                "alloc:" + created.get(0).getId());
         return views;
     }
 
@@ -371,6 +376,7 @@ public class AllocationService {
         audit.recordAdmin(AuditAction.ROOM_REALLOCATED, "room_allocation", next.getId(), reason,
                 Map.of("allocationId", old.getId(), "room", from, "night", n.getNightDate().toString()),
                 Map.of("allocationId", next.getId(), "room", to, "night", n.getNightDate().toString()));
+        queueRoomEmails(List.of(n.getParticipantId()), "alloc:" + next.getId());
         return view(next, to);
     }
 
@@ -399,6 +405,17 @@ public class AllocationService {
         audit.recordAdmin(AuditAction.ROOM_ALLOCATION_RELEASED, "room_allocation", a.getId(), reason,
                 Map.of("room", label(roomId), "night", a.getNightDate().toString(), "participantId", a.getParticipantId()),
                 Map.of("status", "RELEASED"));
+        queueRoomEmails(List.of(a.getParticipantId()), "release:" + a.getId());
+    }
+
+    /** D7 (approved: on each change): one room-details email per affected booking that gave an email address. */
+    private void queueRoomEmails(List<Long> participantIds, String change) {
+        String in = String.join(",", Collections.nCopies(participantIds.size(), "?"));
+        jdbc.query("SELECT DISTINCT b.id, b.email FROM booking b JOIN participant p ON p.booking_id = b.id "
+                + "WHERE p.id IN (" + in + ")", rs -> {
+            notifications.queueRoomAllocationEmail(rs.getLong(1), rs.getString(2),
+                    "ROOM_ALLOCATION:" + change + ":booking:" + rs.getLong(1));
+        }, participantIds.toArray());
     }
 
     // ================================================================ checks

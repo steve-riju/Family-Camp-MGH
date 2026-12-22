@@ -1,0 +1,343 @@
+package com.family.camp.notification;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
+
+import com.family.camp.config.AppProperties;
+
+/**
+ * Builds the English emails (decision 5) from the current database state at send time, so an email always shows
+ * the latest booking and room details. Only the booking's own details are included; never admin notes.
+ */
+@Component
+public class EmailRenderer {
+
+    public record Message(String subject, String text, String html) {
+    }
+
+    private static final DateTimeFormatter SHORT_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH);
+
+    private final JdbcTemplate jdbc;
+    private final ZoneId zone;
+
+    public EmailRenderer(JdbcTemplate jdbc, AppProperties props) {
+        this.jdbc = jdbc;
+        this.zone = props.businessZone();
+    }
+
+    /** Empty when the template has no content yet (the worker marks the row dead with a clear reason). */
+    public Optional<Message> render(EmailOutbox.Template template, long bookingId, String dedupeKey) {
+        Context c = context(bookingId);
+        return switch (template) {
+            case BOOKING_CONFIRMATION -> Optional.of(confirmation(c));
+            case PAYMENT_RECEIPT -> receipt(c, trailingId(dedupeKey));
+            case ROOM_ALLOCATION -> Optional.of(rooms(c));
+            default -> Optional.empty();
+        };
+    }
+
+    // ------------------------------------------------------------------ templates
+
+    private Message confirmation(Context c) {
+        String subject = "Booking confirmed: " + c.reference + " | " + c.event;
+        Body b = new Body(c);
+        b.para("Thank you for registering for " + c.event + ". Your booking is confirmed.");
+        b.facts(Map.of("Booking reference", c.reference), "Total paid", rupees(c.payable));
+        b.heading("Participants");
+        List<String[]> rows = new ArrayList<>();
+        for (Person p : c.people) {
+            rows.add(new String[] { p.name, days(p.days), p.accommodation == null ? "None" : p.accommodation
+                    + " (" + nights(p.nights.keySet()) + ")" });
+        }
+        b.table(new String[] { "Name", "Attending", "Accommodation" }, rows);
+        if (c.people.stream().anyMatch(p -> p.accommodation != null)) {
+            b.para("Rooms are assigned by the organisers before the camp. We will email you when rooms are assigned.");
+        }
+        b.para("You can check your booking at any time on the camp website using your registered mobile number.");
+        return b.build(subject);
+    }
+
+    private Optional<Message> receipt(Context c, Long txnId) {
+        if (txnId == null) {
+            return Optional.empty();
+        }
+        List<Map<String, Object>> txn = jdbc.queryForList("""
+                SELECT provider_payment_id, amount_paise, method, captured_at, created_at
+                  FROM payment_transaction WHERE id = ? AND booking_id = ?""", txnId, c.bookingId);
+        if (txn.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> t = txn.get(0);
+        Object at = t.get("captured_at") != null ? t.get("captured_at") : t.get("created_at");
+        String subject = "Payment receipt: " + c.reference + " | " + c.event;
+        Body b = new Body(c);
+        b.para("We have received your payment for " + c.event + ".");
+        Map<String, String> facts = new LinkedHashMap<>();
+        facts.put("Booking reference", c.reference);
+        facts.put("Paid on", stamp(at));
+        if (t.get("method") != null) {
+            facts.put("Payment method", label(t.get("method").toString()));
+        }
+        facts.put("Razorpay payment ID", t.get("provider_payment_id").toString());
+        b.facts(facts, "Amount paid", rupees(((Number) t.get("amount_paise")).longValue()));
+        b.heading("Charges");
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[] { "Registration fees", rupees(c.registration) });
+        if (c.gross > 0) {
+            rows.add(new String[] { "Accommodation", rupees(c.gross) });
+            rows.add(new String[] { "MGH subsidy", "- " + rupees(c.subsidy) });
+        }
+        rows.add(new String[] { "Total", rupees(c.payable) });
+        b.table(new String[] { "Item", "Amount" }, rows);
+        b.para("Please keep this email as your receipt.");
+        return Optional.of(b.build(subject));
+    }
+
+    private Message rooms(Context c) {
+        String subject = "Room details updated: " + c.reference + " | " + c.event;
+        Body b = new Body(c);
+        b.para("The room details for your booking have been updated. Here is the latest information.");
+        b.facts(Map.of("Booking reference", c.reference), null, null);
+        List<String[]> rows = new ArrayList<>();
+        for (Person p : c.people) {
+            for (Map.Entry<LocalDate, String> n : p.nights.entrySet()) {
+                rows.add(new String[] { p.name, "Night of " + n.getKey().format(SHORT_DAY),
+                        n.getValue() == null ? "Not assigned yet" : n.getValue() });
+            }
+        }
+        if (rows.isEmpty()) {
+            b.para("No one in this booking has accommodation now.");
+        } else {
+            b.table(new String[] { "Name", "Night", "Room" }, rows);
+        }
+        b.para("Room details can change before the camp. You can always check the latest details on the camp "
+                + "website using your registered mobile number.");
+        return b.build(subject);
+    }
+
+    // ------------------------------------------------------------------ data
+
+    private record Person(String name, List<LocalDate> days, String accommodation, Map<LocalDate, String> nights) {
+    }
+
+    private record Context(long bookingId, String reference, String event, String helpPhone, String helpEmail,
+            long registration, long gross, long subsidy, long payable, List<Person> people) {
+    }
+
+    private Context context(long bookingId) {
+        Map<String, Object> b = jdbc.queryForMap("""
+                SELECT public_reference, registration_total_paise, accommodation_gross_paise,
+                       accommodation_subsidy_paise, payable_total_paise FROM booking WHERE id = ?""", bookingId);
+        Map<String, Object> s = jdbc.queryForMap(
+                "SELECT event_name, public_help_phone, public_help_email FROM camp_settings ORDER BY id LIMIT 1");
+        Map<Long, Person> people = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT id, full_name, accommodation_type, mat_dormitory FROM participant
+                 WHERE booking_id = ? AND participant_status = 'ACTIVE' ORDER BY sort_order""", rs -> {
+            people.put(rs.getLong("id"), new Person(rs.getString("full_name"), new ArrayList<>(),
+                    accommodation(rs.getString("accommodation_type"), rs.getString("mat_dormitory")), new TreeMap<>()));
+        }, bookingId);
+        jdbc.query("""
+                SELECT a.participant_id, a.camp_date FROM participant_attendance a
+                  JOIN participant p ON p.id = a.participant_id
+                 WHERE p.booking_id = ? ORDER BY a.camp_date""", rs -> {
+            Person p = people.get(rs.getLong(1));
+            if (p != null) {
+                p.days.add(rs.getObject(2, LocalDate.class));
+            }
+        }, bookingId);
+        jdbc.query("""
+                SELECT n.participant_id, n.night_date,
+                       CONCAT(bd.name, ', ', f.name, ', room ', r.room_code) AS room
+                  FROM participant_accommodation_night n
+                  JOIN participant p ON p.id = n.participant_id
+                  LEFT JOIN room_allocation a ON a.active_accommodation_night_id = n.id
+                  LEFT JOIN room r ON r.id = a.room_id
+                  LEFT JOIN floor f ON f.id = r.floor_id
+                  LEFT JOIN building bd ON bd.id = f.building_id
+                 WHERE p.booking_id = ? AND n.status IN ('CONFIRMED','PAYMENT_REVIEW')""", rs -> {
+            Person p = people.get(rs.getLong(1));
+            if (p != null) {
+                p.nights.put(rs.getObject(2, LocalDate.class), rs.getString(3));
+            }
+        }, bookingId);
+        List<Person> list = people.values().stream()
+                .map(p -> p.nights.isEmpty() ? new Person(p.name, p.days, null, p.nights) : p).toList();
+        return new Context(bookingId, (String) b.get("public_reference"), (String) s.get("event_name"),
+                (String) s.get("public_help_phone"), (String) s.get("public_help_email"),
+                num(b.get("registration_total_paise")), num(b.get("accommodation_gross_paise")),
+                num(b.get("accommodation_subsidy_paise")), num(b.get("payable_total_paise")), list);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static String accommodation(String type, String dorm) {
+        if (type == null) {
+            return null;
+        }
+        if ("BED".equals(type)) {
+            return "Bed, family room";
+        }
+        return "FEMALE".equals(dorm) ? "Floor mat, women's dormitory" : "Floor mat, men's dormitory";
+    }
+
+    private static String days(List<LocalDate> days) {
+        return days.isEmpty() ? "-" : String.join(", ", days.stream().map(d -> d.format(SHORT_DAY)).toList());
+    }
+
+    private static String nights(java.util.Set<LocalDate> nights) {
+        return (nights.size() == 1 ? "night of " : "nights of ")
+                + String.join(" and ", nights.stream().map(d -> d.format(SHORT_DAY)).toList());
+    }
+
+    private String stamp(Object value) {
+        Instant at = value instanceof java.time.LocalDateTime l ? l.atZone(ZoneId.of("UTC")).toInstant()
+                : value instanceof java.sql.Timestamp ts ? ts.toInstant() : null;
+        return at == null ? "-" : at.atZone(zone).format(STAMP) + " IST";
+    }
+
+    static Long trailingId(String dedupeKey) {
+        if (dedupeKey == null) {
+            return null;
+        }
+        try {
+            return Long.parseLong(dedupeKey.substring(dedupeKey.lastIndexOf(':') + 1));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static long num(Object o) {
+        return o == null ? 0 : ((Number) o).longValue();
+    }
+
+    private static String label(String code) {
+        String s = code.replace('_', ' ').toLowerCase(Locale.ROOT);
+        return s.equals("upi") ? "UPI" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** Indian digit grouping: 123456789 paise → "₹12,34,567.89". */
+    static String rupees(long paise) {
+        boolean neg = paise < 0;
+        long abs = Math.abs(paise);
+        String whole = Long.toString(abs / 100);
+        StringBuilder out = new StringBuilder();
+        int n = whole.length();
+        if (n <= 3) {
+            out.append(whole);
+        } else {
+            String head = whole.substring(0, n - 3);
+            for (int i = 0; i < head.length(); i++) {
+                if (i > 0 && (head.length() - i) % 2 == 0) {
+                    out.append(',');
+                }
+                out.append(head.charAt(i));
+            }
+            out.append(',').append(whole.substring(n - 3));
+        }
+        return (neg ? "-" : "") + "\u20B9" + out + String.format(".%02d", abs % 100);
+    }
+
+    /** Plain-text and HTML bodies built side by side; every dynamic value is HTML-escaped. */
+    private static final class Body {
+        private final Context c;
+        private final StringBuilder text = new StringBuilder();
+        private final StringBuilder html = new StringBuilder();
+
+        Body(Context c) {
+            this.c = c;
+            text.append("Dear participant,\n\n");
+            html.append("<p>Dear participant,</p>");
+        }
+
+        void para(String s) {
+            text.append(s).append("\n\n");
+            html.append("<p>").append(esc(s)).append("</p>");
+        }
+
+        void heading(String s) {
+            text.append(s).append("\n");
+            html.append("<h3 style=\"margin:24px 0 8px;font-size:16px;color:#1F5C45\">").append(esc(s)).append("</h3>");
+        }
+
+        void facts(Map<String, String> facts, String highlightLabel, String highlightValue) {
+            html.append("<table role=\"presentation\" style=\"border-collapse:collapse;margin:8px 0 16px\">");
+            facts.forEach((k, v) -> row(k, v, false));
+            if (highlightLabel != null) {
+                row(highlightLabel, highlightValue, true);
+            }
+            html.append("</table>");
+            text.append("\n");
+        }
+
+        private void row(String k, String v, boolean strong) {
+            text.append(k).append(": ").append(v).append("\n");
+            html.append("<tr><td style=\"padding:4px 16px 4px 0;color:#4a5a52\">").append(esc(k))
+                    .append("</td><td style=\"padding:4px 0;").append(strong ? "font-weight:700;font-size:18px" : "font-weight:600")
+                    .append("\">").append(esc(v)).append("</td></tr>");
+        }
+
+        void table(String[] head, List<String[]> rows) {
+            html.append("<table style=\"border-collapse:collapse;width:100%;margin:0 0 16px;font-size:14px\"><tr>");
+            for (String h : head) {
+                html.append("<th align=\"left\" style=\"padding:8px;border-bottom:2px solid #1F5C45\">").append(esc(h)).append("</th>");
+            }
+            html.append("</tr>");
+            for (String[] r : rows) {
+                text.append("- ").append(String.join(" | ", r)).append("\n");
+                html.append("<tr>");
+                for (String cell : r) {
+                    html.append("<td style=\"padding:8px;border-bottom:1px solid #dfe7e2;vertical-align:top\">")
+                            .append(esc(cell)).append("</td>");
+                }
+                html.append("</tr>");
+            }
+            html.append("</table>");
+            text.append("\n");
+        }
+
+        Message build(String subject) {
+            List<String> help = new ArrayList<>();
+            if (c.helpPhone != null && !c.helpPhone.isBlank()) {
+                help.add("phone " + c.helpPhone);
+            }
+            if (c.helpEmail != null && !c.helpEmail.isBlank()) {
+                help.add("email " + c.helpEmail);
+            }
+            if (!help.isEmpty()) {
+                para("Questions? Contact the organisers by " + String.join(" or ", help) + ".");
+            }
+            text.append("Madurai Gospel Hall\n").append(c.event).append("\n");
+            String footer = "You received this email because this address was given when booking " + c.reference + ".";
+            text.append("\n").append(footer).append("\n");
+            String page = "<!DOCTYPE html><html><body style=\"margin:0;background:#f3f7f4\">"
+                    + "<div style=\"max-width:600px;margin:0 auto;padding:24px;font-family:Arial,Helvetica,sans-serif;"
+                    + "color:#1c2a23;line-height:1.5;background:#ffffff\">"
+                    + "<div style=\"font-size:20px;font-weight:700;color:#1F5C45;margin-bottom:16px\">" + esc(c.event) + "</div>"
+                    + html
+                    + "<p style=\"margin-top:24px\">Madurai Gospel Hall</p>"
+                    + "<p style=\"font-size:12px;color:#6b7a72;border-top:1px solid #dfe7e2;padding-top:12px\">"
+                    + esc(footer) + "</p></div></body></html>";
+            return new Message(subject, text.toString(), page);
+        }
+
+        private static String esc(String s) {
+            return s == null ? "" : HtmlUtils.htmlEscape(s);
+        }
+    }
+
+}

@@ -198,10 +198,14 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
             @for (e of d.emails; track $index) {
               <li><span>{{ human(e.template) }}</span>
                 <span class="chip" [class.chip--ok]="e.status === 'SENT'" [class.chip--alert]="e.status === 'FAILED' || e.status === 'DEAD'">{{ human(e.status) }}</span>
-                <span class="muted">{{ (e.sentAt ?? e.createdAt) | ist }}</span></li>
+                <span class="muted">{{ (e.sentAt ?? e.createdAt) | ist }}</span>
+                @if (e.lastError) { <small class="bd-email-error">{{ e.lastError }}</small> }
+                @if (e.status === 'FAILED' || e.status === 'DEAD') {
+                  <button mat-button type="button" (click)="retryEmail(e.id)">Retry</button>
+                }</li>
             }
           </ul>
-          @if (queuedEmails()) { <p class="muted bd-note">Emails are queued until an email provider is configured.</p> }
+          @if (queuedEmails()) { <p class="muted bd-note">Queued emails are sent within a minute once email sending is set up.</p> }
         </section>
 
         <section class="dash-card">
@@ -291,6 +295,16 @@ export class BookingDetailComponent implements OnInit {
 
   openReviews() {
     return (this.b()?.reviewCases ?? []).filter((r) => r.status === 'OPEN');
+  }
+
+  retryEmail(id: number): void {
+    this.api.retryEmail(this.reference(), id).subscribe({
+      next: () => {
+        this.snack.open('Email queued again.', 'OK', { duration: 3000 });
+        this.load();
+      },
+      error: (e: unknown) => this.snack.open(applyServerErrors(null, e), 'OK', { duration: 5000 }),
+    });
   }
 
   queuedEmails(): boolean {

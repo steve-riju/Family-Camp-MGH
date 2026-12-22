@@ -53,7 +53,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 7. Registration window (D1/D2): defaults open 26 Dec 2026 00:00 IST, close 15 Jan 2027 23:59 IST (A7 approved: closing minute is included, accepted to 23:59:59.999; stored `closes_at` = exclusive next minute; API `registrationClosesAt` = closing minute). NOT hardcoded: admin can change close time, extend/reduce, pause, reopen, close permanently. All audited. IST everywhere.
 8. Room stock (D4): configured once per room, applies independently to each night (15 & 16 Jan); availability tracked per night.
 9. Booking contact who attends must be a participant (D5). Duplicates: warn admin, never auto-merge (D6).
-10. Emails (D7): R1 booking confirmation + payment receipt; R2 allocation/admin notifications.
+10. Emails (D7): R1 booking confirmation + payment receipt; R2 room-allocation email on each change (an unsent one already covers later changes; content rendered at send time). Outbox worker sends via SMTP (env `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, optional `MAIL_FROM`); idle until a password is set; never sent from tests; mail health check disabled.
 11. Accommodation fully optional (D8): never block registration because accommodation is sold out; any combination of attendance days; no participant cap.
 12. Admin edits (D9): allowed on paid bookings; warn with previous/revised/difference; reason mandatory; audited; never auto-charge/refund; record difference for manual settlement.
 13. Late payment (D10): verify → if same night/type/pool still available, re-reserve and confirm automatically; else PAYMENT_REVIEW + in-portal admin notification; never overbook; never discard payment.
@@ -80,4 +80,4 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 34. Payment review (D10/B4): resolutions are server-checked; refunds are only recorded (never initiated); accommodation is provided only if every needed night is free (never overbook). ALTERNATIVE_ACCEPTED / BOOKING_REINSTATED wait for R2 edits/cancellations.
 
 ## Pending
-Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.
+Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; `MAIL_PASSWORD` (Gmail App Password).

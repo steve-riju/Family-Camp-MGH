@@ -79,6 +79,12 @@ public class AdminBookingController {
         return ApiResponse.ok(service.detail(reference));
     }
 
+    @PostMapping("/{reference}/emails/{emailId}/retry")
+    public ApiResponse<Void> retryEmail(@PathVariable String reference, @PathVariable long emailId) {
+        service.retryEmail(reference, emailId);
+        return ApiResponse.ok(null);
+    }
+
     /** POST (not GET) so it needs CSRF and is never cached or prefetched; audited. */
     @PostMapping("/{reference}/contact")
     public ResponseEntity<ApiResponse<ContactDetails>> contact(@PathVariable String reference) {

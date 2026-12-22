@@ -1,6 +1,7 @@
 package com.family.camp.notification;
 
 import java.time.Clock;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -40,5 +41,18 @@ public class NotificationService {
             return;
         }
         outbox.save(new EmailOutbox(bookingId, template, recipient, dedupeKey, clock.instant()));
+    }
+
+    /**
+     * Room details change (D7: an email on each change). The email shows the booking's rooms as they are when it is
+     * sent, so a change made while an earlier room email is still unsent is covered by that email.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void queueRoomAllocationEmail(Long bookingId, String recipient, String dedupeKey) {
+        if (recipient == null || recipient.isBlank() || outbox.existsByBookingIdAndTemplateCodeAndStatusIn(bookingId,
+                EmailOutbox.Template.ROOM_ALLOCATION, List.of(EmailOutbox.Status.PENDING, EmailOutbox.Status.FAILED))) {
+            return;
+        }
+        queueEmail(bookingId, EmailOutbox.Template.ROOM_ALLOCATION, recipient, dedupeKey);
     }
 }

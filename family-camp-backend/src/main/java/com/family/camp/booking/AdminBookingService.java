@@ -170,6 +170,25 @@ public class AdminBookingService {
         return new ContactDetails((String) b.get("primary_mobile"), (String) b.get("additional_mobile"), (String) b.get("email"));
     }
 
+    /** BRD §5.9: an admin can retry a failed or given-up email; the booking itself is never changed. */
+    @Transactional
+    public void retryEmail(String reference, long emailId) {
+        long bookingId = ((Number) booking(reference).get("id")).longValue();
+        List<String> status = jdbc.queryForList(
+                "SELECT status FROM email_outbox WHERE id = ? AND booking_id = ? FOR UPDATE", String.class, emailId, bookingId);
+        if (status.isEmpty()) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "Email not found");
+        }
+        if (!status.get(0).equals("FAILED") && !status.get(0).equals("DEAD")) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "Only a failed email can be retried.");
+        }
+        jdbc.update("""
+                UPDATE email_outbox SET status = 'PENDING', attempt_count = 0, next_attempt_at = CURRENT_TIMESTAMP(3),
+                       locked_until = NULL, last_error = NULL WHERE id = ?""", emailId);
+        audit.recordAdmin(AuditAction.EMAIL_RETRIED, "email_outbox", emailId, null, Map.of("status", status.get(0)),
+                Map.of("status", "PENDING"));
+    }
+
     private Map<String, Object> booking(String reference) {
         String ref = reference == null ? "" : reference.strip().toUpperCase(java.util.Locale.ROOT);
         return jdbc.queryForList("SELECT * FROM booking WHERE public_reference = ?", ref).stream().findFirst()
@@ -257,10 +276,10 @@ public class AdminBookingService {
 
     private List<EmailStatus> emails(long bookingId) {
         return jdbc.query("""
-                SELECT template_code, status, attempt_count, created_at, sent_at
+                SELECT id, template_code, status, attempt_count, last_error, created_at, sent_at
                   FROM email_outbox WHERE booking_id = ? ORDER BY created_at, id""",
-                (rs, i) -> new EmailStatus(rs.getString(1), rs.getString(2), rs.getInt(3), ist(rs, "created_at"),
-                        ist(rs, "sent_at")),
+                (rs, i) -> new EmailStatus(rs.getLong("id"), rs.getString("template_code"), rs.getString("status"),
+                        rs.getInt("attempt_count"), rs.getString("last_error"), ist(rs, "created_at"), ist(rs, "sent_at")),
                 bookingId);
     }
 

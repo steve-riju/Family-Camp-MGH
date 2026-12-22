@@ -85,6 +85,7 @@ export class AdminShellComponent {
     { path: '/admin/dashboard', icon: 'space_dashboard', label: 'Dashboard' },
     { path: '/admin/bookings', icon: 'groups', label: 'Bookings' },
     { path: '/admin/allocation', icon: 'bed', label: 'Room allocation' },
+    { path: '/admin/reports', icon: 'summarize', label: 'Reports' },
     { path: '/admin/payment-reviews', icon: 'rule', label: 'Payment reviews' },
     { path: '/admin/notifications', icon: 'notifications', label: 'Notifications' },
     { path: '/admin/settings/event', icon: 'event', label: 'Event settings' },

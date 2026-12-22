@@ -18,7 +18,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(ZoneId businessZone, Cors cors, Security security, BootstrapAdmin bootstrapAdmin,
-        Booking booking, RateLimit rateLimit, Razorpay razorpay) {
+        Booking booking, RateLimit rateLimit, Razorpay razorpay, Mail mail) {
 
     public AppProperties {
         if (businessZone == null) {
@@ -41,6 +41,9 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
         }
         if (razorpay == null) {
             razorpay = new Razorpay(null, null, null, null, null);
+        }
+        if (mail == null) {
+            mail = new Mail(false, null, null);
         }
     }
 
@@ -89,6 +92,20 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
         @Override
         public String toString() {
             return "Razorpay[keyId=" + keyId + ", baseUrl=" + baseUrl + "]";
+        }
+    }
+
+    /**
+     * Outbox email sender (D7). SMTP credentials themselves are Spring's {@code spring.mail.*} (env only).
+     *
+     * @param enabled  master switch (env MAIL_ENABLED, default true); sending also needs a password and sender
+     * @param from     sender address (env MAIL_FROM, default MAIL_USERNAME)
+     * @param fromName sender display name
+     */
+    public record Mail(boolean enabled, String from, String fromName) {
+        public Mail {
+            from = from == null ? "" : from.trim();
+            fromName = fromName == null || fromName.isBlank() ? "MGH Family Camp" : fromName.trim();
         }
     }
 

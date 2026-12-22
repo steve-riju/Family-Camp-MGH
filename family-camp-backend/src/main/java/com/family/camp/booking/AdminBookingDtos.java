@@ -118,7 +118,9 @@ public final class AdminBookingDtos {
     }
 
     /** Delivery state only; the recipient address is never returned here. */
-    public record EmailStatus(String template, String status, int attempts, OffsetDateTime createdAt, OffsetDateTime sentAt) {
+    /** lastError is a short category message (never an address or provider payload). */
+    public record EmailStatus(long id, String template, String status, int attempts, String lastError,
+            OffsetDateTime createdAt, OffsetDateTime sentAt) {
     }
 
     public record HistoryEntry(OffsetDateTime at, String actor, String action, String reason) {

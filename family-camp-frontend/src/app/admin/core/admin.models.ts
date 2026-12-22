@@ -323,7 +323,7 @@ export interface BookingDetail {
   reviewCases: { id: number; reason: string; status: string; resolution: string | null; resolutionNote: string | null; createdAt: string; resolvedAt: string | null }[];
   refunds: Refund[];
   manualCollections: ManualCollection[];
-  emails: { template: string; status: string; attempts: number; createdAt: string; sentAt: string | null }[];
+  emails: { id: number; template: string; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null }[];
   history: { at: string; actor: string; action: string; reason: string | null }[];
 }
 
@@ -574,4 +574,66 @@ export interface AllocationView {
   night: string;
   roomId: number;
   roomLabel: string;
+}
+
+// reports (docs/12) — one generic table model; money is paise, dates ISO, date-times IST ISO
+export type ReportColumnType = 'text' | 'int' | 'money' | 'date' | 'datetime';
+export type ReportCell = string | number | null;
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+  type: ReportColumnType;
+  total: boolean;
+}
+
+export interface ReportSection {
+  title: string;
+  note: string | null;
+  columns: ReportColumn[];
+  rows: ReportCell[][];
+  totals: ReportCell[] | null;
+  truncated: boolean;
+}
+
+export interface ReportStat {
+  label: string;
+  value: number;
+  type: 'int' | 'money';
+}
+
+export interface Report {
+  code: string;
+  title: string;
+  description: string;
+  generatedAt: string;
+  filters: Record<string, string>;
+  notes: string[];
+  stats: ReportStat[];
+  sections: ReportSection[];
+}
+
+export interface ReportInfo {
+  code: string;
+  title: string;
+  group: string;
+  description: string;
+  filters: string[];
+}
+
+export interface ReportCatalog {
+  reports: ReportInfo[];
+  days: string[];
+  nights: string[];
+}
+
+export interface ReportFilters {
+  from?: string;
+  to?: string;
+  status?: string;
+  day?: string;
+  night?: string;
+  ageClass?: string;
+  accommodation?: string;
+  q?: string;
 }

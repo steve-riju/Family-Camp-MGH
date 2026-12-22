@@ -338,7 +338,7 @@ public class BookingExportService {
 
     private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("^\\+[0-9 •]+$");
 
-    static boolean risky(String value) {
+    public static boolean risky(String value) {
         if (value == null || value.isEmpty()) {
             return false;
         }
@@ -350,7 +350,7 @@ public class BookingExportService {
      * docs/12 §6: a value starting with = + - @ (or tab/CR) is prefixed with an apostrophe so a spreadsheet never
      * runs it. Phone numbers ("+91…") keep their text; {@link #text} marks those cells quote-prefixed instead.
      */
-    static String safe(String value) {
+    public static String safe(String value) {
         return risky(value) && !PHONE.matcher(value).matches() ? "'" + value : value;
     }
 

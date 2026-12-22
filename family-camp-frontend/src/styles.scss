@@ -582,3 +582,28 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .al-rooms { display: grid; gap: 8px; margin: 8px 0 12px; }
 .al-room { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; white-space: normal; }
 .al-person a { color: var(--leaf-deep); font-weight: 600; }
+
+/* Reports (docs/12) */
+.rp-lead { margin: 4px 0 12px; max-width: 70ch; }
+.rp-group { margin-top: 20px; }
+.rp-index { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+@media (min-width: 900px) { .rp-index { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rp-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 100%; box-sizing: border-box; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
+.rp-item:hover, .rp-item:focus-visible { border-color: var(--leaf); background: var(--leaf-tint); }
+.rp-item strong { display: block; color: var(--leaf-deep); }
+.rp-item small { display: block; margin-top: 2px; color: var(--ink-soft); font-size: 0.88rem; }
+.rp-item mat-icon { flex: none; color: var(--ink-soft); }
+.rp-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; color: var(--leaf-deep); font-weight: 600; text-decoration: none; }
+.rp-actions { display: flex; gap: 8px; }
+.rp-filters { display: grid; gap: 10px 12px; margin: 4px 0 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rp-filters .rp-search { grid-column: 1 / -1; }
+@media (min-width: 900px) { .rp-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); } .rp-filters .rp-search { grid-column: span 2; } }
+.rp-meta { margin: 4px 0 0; color: var(--ink-soft); font-size: 0.88rem; }
+.rp-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.rp-notes { margin: 12px 0 0; padding-left: 18px; color: var(--ink-soft); font-size: 0.9rem; max-width: 80ch; }
+.rp-count { margin-left: 6px; font: 400 0.85rem var(--font-body); color: var(--ink-soft); }
+.rp-table th.rp-text, .rp-table td.rp-text { text-align: left; }
+.rp-table td.rp-text { white-space: normal; min-width: 130px; max-width: 320px; }
+.rp-table tfoot td { font-weight: 700; border-top: 2px solid var(--leaf); border-bottom: 0; }
+.rp-more { margin-top: 8px; }
+.bd-email-error { flex-basis: 100%; color: var(--kumkum); }

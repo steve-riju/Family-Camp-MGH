@@ -25,6 +25,7 @@ public final class AuditAction {
     public static final String ROOM_ALLOCATED = "ROOM_ALLOCATED";
     public static final String ROOM_REALLOCATED = "ROOM_REALLOCATED";
     public static final String ROOM_ALLOCATION_RELEASED = "ROOM_ALLOCATION_RELEASED";
+    public static final String EMAIL_RETRIED = "EMAIL_RETRIED";
 
     private AuditAction() {
     }

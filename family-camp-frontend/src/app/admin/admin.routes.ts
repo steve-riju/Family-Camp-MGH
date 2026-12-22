@@ -36,6 +36,16 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./allocation/allocation.component').then((m) => m.AllocationComponent),
       },
       {
+        path: 'reports',
+        title: 'Reports',
+        loadComponent: () => import('./reports/reports.component').then((m) => m.ReportsComponent),
+      },
+      {
+        path: 'reports/:code',
+        title: 'Report',
+        loadComponent: () => import('./reports/reports.component').then((m) => m.ReportsComponent),
+      },
+      {
         path: 'payment-reviews',
         title: 'Payment reviews',
         loadComponent: () => import('./payments/review-queue.component').then((m) => m.ReviewQueueComponent),

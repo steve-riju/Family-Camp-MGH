@@ -25,6 +25,9 @@ import {
   NotificationCounts,
   NotificationPage,
   Refund,
+  Report,
+  ReportCatalog,
+  ReportFilters,
   ResolveReview,
   RoomOccupancy,
   RoomOption,
@@ -190,6 +193,26 @@ export class AdminApiService {
     return this.get<InventorySummary>('/inventory/summary');
   }
 
+  // reports (docs/12)
+  getReportCatalog(): Observable<ReportCatalog> {
+    return this.get<ReportCatalog>('/reports');
+  }
+  runReport(code: string, filters: ReportFilters): Observable<Report> {
+    return this.unwrap(this.http.get<ApiResponse<Report>>(`${this.base}/reports/${encodeURIComponent(code)}`,
+      { params: reportParams(filters) }));
+  }
+  /** CSV or XLSX of exactly what the screen shows; audited on the server (REPORT_EXPORTED). */
+  exportReport(code: string, filters: ReportFilters, format: 'xlsx' | 'csv'): Observable<HttpResponse<Blob>> {
+    const params = reportParams(filters).set('report', code).set('format', format);
+    return this.http.get(`${this.base}/reports/export`, { params, responseType: 'blob', observe: 'response' });
+  }
+
+  // emails
+  /** BRD §5.9: re-queue a failed email; audited on the server. */
+  retryEmail(reference: string, emailId: number): Observable<void> {
+    return this.post<void>(`/bookings/${encodeURIComponent(reference)}/emails/${emailId}/retry`, {});
+  }
+
   private get<T>(path: string): Observable<T> {
     return this.unwrap(this.http.get<ApiResponse<T>>(`${this.base}${path}`));
   }
@@ -210,6 +233,16 @@ export function bookingParams(f: BookingFilters): HttpParams {
   for (const [k, v] of Object.entries(f)) {
     if (v !== undefined && v !== null && v !== '' && v !== false) {
       p = p.set(k, String(v));
+    }
+  }
+  return p;
+}
+
+function reportParams(f: ReportFilters): HttpParams {
+  let p = new HttpParams();
+  for (const [k, v] of Object.entries(f)) {
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      p = p.set(k, String(v).trim());
     }
   }
   return p;

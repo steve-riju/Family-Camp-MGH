@@ -6,6 +6,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,10 +18,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -26,6 +39,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -39,6 +57,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.family.camp.admin.AdminUser;
 import com.family.camp.common.ratelimit.RateLimiter;
+import com.family.camp.config.AppProperties;
+import com.family.camp.notification.EmailDispatcher;
+import com.family.camp.notification.EmailRenderer;
 import com.family.camp.payment.RazorpayGateway;
 import com.family.camp.payment.RazorpayGateway.ProviderPayment;
 import com.family.camp.support.AdminTestSupport;
@@ -68,6 +89,10 @@ class RoomAllocationFlowTest {
     @Autowired RateLimiter rateLimiter;
     @Autowired AdminTestSupport admins;
     @Autowired ObjectMapper json;
+    @Autowired EmailRenderer renderer;
+    @Autowired AppProperties props;
+    @Autowired TransactionTemplate tx;
+    @Autowired Clock clock;
     @MockitoBean RazorpayGateway gateway;
 
     BookingDbSupport db;
@@ -182,7 +207,90 @@ class RoomAllocationFlowTest {
                 + db.count("SELECT COUNT(*) FROM v_integrity_exceptions");
     }
 
+    List<String> emails(String ref) {
+        return jdbcTemplate.queryForList("""
+                SELECT CONCAT(template_code, ':', status) FROM email_outbox o JOIN booking b ON b.id = o.booking_id
+                 WHERE b.public_reference = ? ORDER BY o.id""", String.class, ref);
+    }
+
+    /** A sender wired like production but with a mocked SMTP client (the test profile never sends). */
+    EmailDispatcher dispatcher(JavaMailSender sender) {
+        AppProperties p = new AppProperties(props.businessZone(), props.cors(), props.security(), props.bootstrapAdmin(),
+                props.booking(), props.rateLimit(), props.razorpay(),
+                new AppProperties.Mail(true, "camp@example.test", "MGH Family Camp"));
+        return new EmailDispatcher(jdbcTemplate, tx,
+                new StaticListableBeanFactory(Map.of("mailSender", sender)).getBeanProvider(JavaMailSender.class),
+                renderer, p, "test-password", clock);
+    }
+
+    static String raw(MimeMessage m) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        m.writeTo(out);
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
     // ------------------------------------------------------------------ tests
+
+    @Test
+    void eachRoomChangeQueuesAnEmailAndTheOutboxSendsRetriesAndGivesUp() throws Exception {
+        String ref = paidBooking("9876543219", true, participant("Mum Bed", 35, "FEMALE", "BED", null, BOTH_NIGHTS));
+        assertThat(emails(ref)).containsExactly("BOOKING_CONFIRMATION:PENDING", "PAYMENT_RECEIPT:PENDING");
+
+        allocate(f1, nightId("Mum Bed", "2027-01-15")).andExpect(status().isOk());
+        allocate(f2, nightId("Mum Bed", "2027-01-16")).andExpect(status().isOk()); // covered by the unsent email
+        assertThat(emails(ref)).containsExactly("BOOKING_CONFIRMATION:PENDING", "PAYMENT_RECEIPT:PENDING",
+                "ROOM_ALLOCATION:PENDING");
+
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(sender.createMimeMessage()).thenAnswer(i -> new MimeMessage(Session.getInstance(new Properties())));
+        EmailDispatcher dispatcher = dispatcher(sender);
+        assertThat(dispatcher.ready()).isTrue();
+        assertThat(dispatcher.dispatchDue()).isEqualTo(3);
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(sender, times(3)).send(sent.capture());
+        Map<String, MimeMessage> bySubject = new java.util.HashMap<>();
+        for (MimeMessage m : sent.getAllValues()) {
+            bySubject.put(m.getSubject().substring(0, m.getSubject().indexOf(':')), m);
+            assertThat(m.getAllRecipients()[0].toString()).isEqualTo("f@example.com");
+        }
+        assertThat(bySubject).containsOnlyKeys("Booking confirmed", "Payment receipt", "Room details updated");
+        assertThat(raw(bySubject.get("Room details updated"))).contains("Night of 15 Jan", "room F1", "room F2");
+        assertThat(raw(bySubject.get("Payment receipt"))).contains("pay_" + ref.substring(5));
+        assertThat(emails(ref)).containsOnly("BOOKING_CONFIRMATION:SENT", "PAYMENT_RECEIPT:SENT", "ROOM_ALLOCATION:SENT");
+        assertThat(dispatcher.dispatchDue()).isZero(); // nothing sent twice
+
+        // A change after the email went out queues a new one (D7: on each change).
+        long a15 = activeAllocation("Mum Bed", "2027-01-15");
+        send(delete(ALLOC + "/" + a15), "{\"version\":" + allocationVersion(a15) + ",\"reason\":\"Moved out\"}")
+                .andExpect(status().isOk());
+        assertThat(emails(ref)).last().isEqualTo("ROOM_ALLOCATION:PENDING");
+
+        // The mail server refuses: retried later, then given up; booking and allocation are untouched.
+        doThrow(new MailSendException("down")).when(sender).send(org.mockito.ArgumentMatchers.any(MimeMessage.class));
+        assertThat(dispatcher.dispatchDue()).isEqualTo(1);
+        long emailId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM email_outbox", Long.class);
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT status, attempt_count, last_error FROM email_outbox WHERE id = ?", emailId);
+        assertThat(row.get("status")).isEqualTo("FAILED");
+        assertThat(((Number) row.get("attempt_count")).intValue()).isEqualTo(1);
+        assertThat(dispatcher.dispatchDue()).isZero(); // back-off: not due yet
+        jdbcTemplate.update("UPDATE email_outbox SET attempt_count = max_attempts - 1, next_attempt_at = ? WHERE id = ?",
+                Timestamp.from(clock.instant().minusSeconds(60)), emailId);
+        assertThat(dispatcher.dispatchDue()).isEqualTo(1);
+        assertThat(emails(ref)).last().isEqualTo("ROOM_ALLOCATION:DEAD");
+        assertThat(jdbcTemplate.queryForObject("SELECT booking_status FROM booking WHERE public_reference = ?", String.class, ref))
+                .isEqualTo("CONFIRMED");
+
+        // An admin can see the failure and retry it.
+        JsonNode detail = getData("/api/v1/admin/bookings/" + ref);
+        JsonNode dead = detail.path("emails").get(3);
+        assertThat(dead.path("status").asString()).isEqualTo("DEAD");
+        assertThat(dead.path("lastError").asString()).contains("mail server");
+        send(post("/api/v1/admin/bookings/" + ref + "/emails/" + emailId + "/retry"), "").andExpect(status().isOk());
+        assertThat(emails(ref)).last().isEqualTo("ROOM_ALLOCATION:PENDING");
+        assertThat(db.count("SELECT COUNT(*) FROM audit_log WHERE action = 'EMAIL_RETRIED' AND admin_user_id = ?", admin.getId())).isEqualTo(1);
+        send(post("/api/v1/admin/bookings/" + ref + "/emails/" + emailId + "/retry"), "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATE_TRANSITION"));
+    }
 
     @Test
     void queueRoomsAndSameRoomBothNightsAreAllocatedAllOrNothing() throws Exception {
