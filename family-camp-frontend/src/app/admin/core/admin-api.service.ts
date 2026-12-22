@@ -5,6 +5,9 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../core/api/api-response';
 import {
+  AllocationFilters,
+  AllocationQueuePage,
+  AllocationView,
   BookingDetail,
   BookingFilters,
   BookingPage,
@@ -23,6 +26,8 @@ import {
   NotificationPage,
   Refund,
   ResolveReview,
+  RoomOccupancy,
+  RoomOption,
   ReviewDetail,
   ReviewPage,
   Pricing,
@@ -81,6 +86,33 @@ export class AdminApiService {
   }
   recordManualCollection(reference: string, body: ManualCollectionInput): Observable<ManualCollection> {
     return this.post<ManualCollection>(`/bookings/${encodeURIComponent(reference)}/manual-collections`, body);
+  }
+
+  // room allocation
+  getAllocationQueue(f: AllocationFilters, page: number, size: number): Observable<AllocationQueuePage> {
+    let params = new HttpParams().set('show', f.show).set('page', page).set('size', size);
+    for (const k of ['pool', 'night', 'q'] as const) {
+      if (f[k]) {
+        params = params.set(k, f[k]);
+      }
+    }
+    return this.unwrap(this.http.get<ApiResponse<AllocationQueuePage>>(`${this.base}/accommodation/unallocated`, { params }));
+  }
+  getAllocationRooms(pool: string): Observable<RoomOption[]> {
+    return this.unwrap(this.http.get<ApiResponse<RoomOption[]>>(`${this.base}/accommodation/rooms`, { params: { pool } }));
+  }
+  getRoomOccupancy(roomId: number): Observable<RoomOccupancy> {
+    return this.get<RoomOccupancy>(`/rooms/${roomId}/allocations`);
+  }
+  /** All-or-nothing: every night goes into the room or none does. Audited (ROOM_ALLOCATED). */
+  allocateRoom(body: { accommodationNightIds: number[]; roomId: number; note: string | null }): Observable<AllocationView[]> {
+    return this.post<AllocationView[]>('/accommodation/allocations', body);
+  }
+  reassignRoom(id: number, body: { roomId: number; version: number; reason: string }): Observable<AllocationView> {
+    return this.patch<AllocationView>(`/accommodation/allocations/${id}`, body);
+  }
+  releaseRoom(id: number, body: { version: number; reason: string }): Observable<void> {
+    return this.unwrap(this.http.delete<ApiResponse<void>>(`${this.base}/accommodation/allocations/${id}`, { body }));
   }
 
   // notifications

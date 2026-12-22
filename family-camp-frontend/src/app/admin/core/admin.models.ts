@@ -491,3 +491,87 @@ export interface NotificationCounts {
   unread: number;
   openReviews: number;
 }
+
+// room allocation (manual, per participant per night)
+
+export interface AllocationNight {
+  accommodationNightId: number;
+  night: string;
+  allocationId: number | null;
+  allocationVersion: number | null;
+  roomId: number | null;
+  roomLabel: string | null;
+}
+
+export interface AllocationParticipant {
+  participantId: number;
+  fullName: string;
+  age: number;
+  ageCategory: 'CHILD' | 'ADULT';
+  gender: 'MALE' | 'FEMALE';
+  churchName: string;
+  place: string;
+  bookingReference: string;
+  accommodationType: 'BED' | 'MAT';
+  pool: 'MALE' | 'FEMALE' | 'FAMILY';
+  preference: string | null;
+  nights: AllocationNight[];
+}
+
+export interface AllocationQueuePage {
+  items: AllocationParticipant[];
+  total: number;
+  page: number;
+  size: number;
+  counts: { waiting: number; allocated: number };
+}
+
+export interface AllocationFilters {
+  show: 'waiting' | 'all';
+  pool: string;
+  night: string;
+  q: string;
+}
+
+export interface RoomOption {
+  roomId: number;
+  building: string;
+  floor: string;
+  roomCode: string;
+  label: string;
+  genderPolicy: 'MALE' | 'FEMALE' | 'FAMILY';
+  physicalCapacity: number;
+  stock: number;
+  notes: string | null;
+  nights: { night: string; allocated: number; remaining: number }[];
+}
+
+export interface RoomOccupant {
+  allocationId: number;
+  version: number;
+  accommodationNightId: number;
+  fullName: string;
+  age: number;
+  gender: string;
+  ageCategory: string;
+  bookingReference: string;
+  accommodationType: string;
+  assignedAt: string;
+  assignedBy: string;
+  note: string | null;
+}
+
+export interface RoomOccupancy {
+  room: RoomOption;
+  nights: { night: string; occupants: RoomOccupant[] }[];
+}
+
+export interface AllocationView {
+  allocationId: number;
+  version: number;
+  accommodationNightId: number;
+  participantId: number;
+  night: string;
+  roomId: number;
+  roomLabel: string;
+}

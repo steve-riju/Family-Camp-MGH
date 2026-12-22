@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public class BookingDbSupport {
 
-    private static final List<String> BOOKING_TABLES = List.of("refund_record", "manual_collection",
+    private static final List<String> BOOKING_TABLES = List.of("room_allocation", "refund_record", "manual_collection",
             "booking_modification", "email_outbox", "admin_notification",
             "payment_review_case", "payment_reconciliation_log", "payment_webhook_event", "payment_transaction",
             "payment_order", "accommodation_hold_item", "accommodation_hold", "charge_line", "participant_charge",

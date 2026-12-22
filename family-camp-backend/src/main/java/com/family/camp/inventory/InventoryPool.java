@@ -115,4 +115,22 @@ public class InventoryPool {
 		}
 		this.paidUnallocatedQuantity += n;
 	}
+
+	/** Room assigned: paid-unallocated → allocated (caller holds the pool lock). */
+	public void allocate(int n) {
+		if (paidUnallocatedQuantity < n) {
+			throw new IllegalStateException("pool " + id + " has fewer than " + n + " paid-unallocated places");
+		}
+		this.paidUnallocatedQuantity -= n;
+		this.allocatedQuantity += n;
+	}
+
+	/** Room allocation released without replacement: allocated → paid-unallocated. */
+	public void unallocate(int n) {
+		if (allocatedQuantity < n) {
+			throw new IllegalStateException("pool " + id + " has fewer than " + n + " allocated places");
+		}
+		this.allocatedQuantity -= n;
+		this.paidUnallocatedQuantity += n;
+	}
 }

@@ -87,4 +87,40 @@ public class RoomAllocation {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public RoomAllocation(Long accommodationNightId, Long participantId, LocalDate nightDate,
+			AccommodationType accommodationType, AccommodationPool poolCode, Long roomId, Long assignedBy, String note) {
+		this.accommodationNightId = accommodationNightId;
+		this.participantId = participantId;
+		this.nightDate = nightDate;
+		this.accommodationType = accommodationType;
+		this.poolCode = poolCode;
+		this.roomId = roomId;
+		this.assignedBy = assignedBy;
+		this.assignmentNote = note;
+		this.status = Status.ACTIVE;
+	}
+
+	public boolean isActive() {
+		return status == Status.ACTIVE;
+	}
+
+	/** Released (removed or replaced); the row stays as history. */
+	public void release(Long adminId, Instant now, String reason, Long replacedBy) {
+		if (status != Status.ACTIVE) {
+			throw new IllegalStateException("allocation " + id + " is already released");
+		}
+		this.status = Status.RELEASED;
+		this.releasedBy = adminId;
+		this.releasedAt = now;
+		this.releaseReason = reason;
+		this.replacedByAllocationId = replacedBy;
+	}
+
+	/** Reassignment chain: points the released row at its replacement. */
+	public void linkReplacement(Long replacementId) {
+		if (status != Status.RELEASED || replacedByAllocationId != null) {
+			throw new IllegalStateException("allocation " + id + " cannot be linked");
+		}
+		this.replacedByAllocationId = replacementId;
+	}
 }

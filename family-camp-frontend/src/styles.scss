@@ -557,3 +557,28 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .nt-item--unread .nt-title { font-weight: 700; }
 .nt-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--kumkum); vertical-align: middle; }
 .nt-meta { font-size: 0.85rem; }
+
+/* room allocation (admin) */
+.al-counts { margin: 0; color: var(--ink-soft); }
+.al-counts strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.al-view { margin: 4px 0 12px; }
+.al-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.al-person { padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.al-person__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.al-person__head > div { display: flex; flex-direction: column; flex: 1; min-width: 180px; }
+.al-person__head .muted { font-size: 0.88rem; }
+.al-person .bd-reason { margin: 8px 0 0; }
+.al-warn { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: #7a5300; font-size: 0.9rem; }
+.al-warn mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.al-nights { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.al-nights li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.al-night { min-width: 110px; font-weight: 600; }
+.al-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+.al-room__nights { display: flex; flex-wrap: wrap; gap: 4px; }
+.al-occupants { margin-top: 10px; }
+@media (min-width: 720px) { .al-occupants { grid-template-columns: 1fr 1fr; } }
+.al-fieldset { display: grid; gap: 2px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.al-fieldset legend { padding: 0 4px; font-weight: 600; font-size: 0.9rem; }
+.al-rooms { display: grid; gap: 8px; margin: 8px 0 12px; }
+.al-room { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; white-space: normal; }
+.al-person a { color: var(--leaf-deep); font-weight: 600; }

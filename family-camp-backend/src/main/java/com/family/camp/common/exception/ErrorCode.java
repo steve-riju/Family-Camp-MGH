@@ -26,6 +26,7 @@ public enum ErrorCode {
     ROOM_HAS_ALLOCATIONS(HttpStatus.CONFLICT, "This change is not allowed while the room has active allocations."),
     INVENTORY_BELOW_COMMITMENTS(HttpStatus.CONFLICT, "This change would reduce inventory below held, paid or allocated places."),
     DATA_CONFLICT(HttpStatus.CONFLICT, "The change conflicts with existing data."),
+    ROOM_ALLOCATION_CONFLICT(HttpStatus.CONFLICT, "This room allocation is not possible."),
     PAYMENT_ALREADY_PROCESSED(HttpStatus.CONFLICT, "This payment has already been processed."),
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "Payment amount, currency or order does not match."),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later."),
