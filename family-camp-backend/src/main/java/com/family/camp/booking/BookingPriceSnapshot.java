@@ -63,4 +63,18 @@ public class BookingPriceSnapshot {
 	@Column(name = "created_by_admin_id")
 	private Long createdByAdminId;
 
+	/** Revision 1, written at booking creation. */
+	public static BookingPriceSnapshot original(Long bookingId, Long pricingVersionId, long registrationTotalPaise,
+			long accommodationGrossPaise, long accommodationSubsidyPaise) {
+		BookingPriceSnapshot s = new BookingPriceSnapshot();
+		s.bookingId = bookingId;
+		s.revisionNo = 1;
+		s.reasonCode = Reason.ORIGINAL;
+		s.pricingVersionId = pricingVersionId;
+		s.registrationTotalPaise = registrationTotalPaise;
+		s.accommodationGrossPaise = accommodationGrossPaise;
+		s.accommodationSubsidyPaise = accommodationSubsidyPaise;
+		s.payableTotalPaise = registrationTotalPaise + accommodationGrossPaise - accommodationSubsidyPaise;
+		return s;
+	}
 }

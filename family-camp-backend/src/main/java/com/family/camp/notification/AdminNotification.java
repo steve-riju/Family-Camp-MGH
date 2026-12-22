@@ -80,4 +80,16 @@ public class AdminNotification {
 	@Column(name = "resolved_at")
 	private Instant resolvedAt;
 
+	public AdminNotification(Type notificationType, Severity severity, String title, String message, Long bookingId,
+			String relatedEntityType, String relatedEntityId, String dedupeKey) {
+		this.notificationType = notificationType;
+		this.severity = severity;
+		this.title = title;
+		this.message = message;
+		this.bookingId = bookingId;
+		this.relatedEntityType = relatedEntityType;
+		this.relatedEntityId = relatedEntityId;
+		this.dedupeKey = dedupeKey;
+		this.status = Status.OPEN;
+	}
 }

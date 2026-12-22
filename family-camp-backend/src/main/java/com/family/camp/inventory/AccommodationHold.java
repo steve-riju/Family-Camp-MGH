@@ -57,4 +57,24 @@ public class AccommodationHold {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public AccommodationHold(Long bookingId, Instant createdAt, Instant expiresAt) {
+		this.bookingId = bookingId;
+		this.status = Status.ACTIVE;
+		this.createdAt = createdAt;
+		this.expiresAt = expiresAt;
+	}
+
+	public boolean isActive() {
+		return status == Status.ACTIVE;
+	}
+
+	/** ACTIVE → closed exactly once (docs/17 L5); the caller holds the booking and hold locks. */
+	public void close(Status next, CloseReason reason, Instant now) {
+		if (status != Status.ACTIVE || next == Status.ACTIVE) {
+			throw new IllegalStateException("hold " + id + " is " + status);
+		}
+		this.status = next;
+		this.closeReason = reason;
+		this.closedAt = now;
+	}
 }

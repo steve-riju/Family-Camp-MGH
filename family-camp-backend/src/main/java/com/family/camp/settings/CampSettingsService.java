@@ -40,6 +40,7 @@ public class CampSettingsService {
     private final PricingVersionRepository pricingRepository;
     private final AuditService auditService;
     private final ZoneId businessZone;
+    private final java.time.Duration holdDuration;
     private final Clock clock;
 
     public CampSettingsService(CampSettingsRepository settingsRepository, CampDateRepository campDateRepository,
@@ -51,12 +52,42 @@ public class CampSettingsService {
         this.pricingRepository = pricingRepository;
         this.auditService = auditService;
         this.businessZone = props.businessZone();
+        this.holdDuration = props.booking().holdDuration();
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public CampSettingsView get() {
         return toView(settingsRepository.getSingleton());
+    }
+
+    @Transactional(readOnly = true)
+    public PublicCampController.PublicCampView publicView() {
+        CampSettings s = settingsRepository.getSingleton();
+        PricingVersion published = pricingRepository.findCurrent().filter(PricingVersion::isLocked).orElse(null);
+        RegistrationState state = RegistrationState.evaluate(s.getRegistrationMode(), s.getRegistrationOpensAt(),
+                s.getRegistrationClosesAt(), published != null, clock.instant());
+        PublicCampController.PublicRegistrationStatus status = switch (state) {
+            case OPEN -> PublicCampController.PublicRegistrationStatus.OPEN;
+            case NOT_YET_OPEN, PRICING_NOT_LOCKED -> PublicCampController.PublicRegistrationStatus.NOT_YET_OPEN;
+            case PAUSED -> PublicCampController.PublicRegistrationStatus.PAUSED;
+            case CLOSED, CLOSED_PERMANENTLY -> PublicCampController.PublicRegistrationStatus.CLOSED;
+        };
+        return new PublicCampController.PublicCampView(
+                s.getEventName(),
+                campDateRepository.findAllByOrderBySortOrderAsc().stream().map(CampDate::getCampDate).toList(),
+                campNightRepository.findAllByOrderBySortOrderAsc().stream().map(CampNight::getNightDate).toList(),
+                toZoned(s.getRegistrationOpensAt()),
+                toZoned(s.getRegistrationClosesAt().minus(CLOSING_MINUTE)),
+                status,
+                state.isOpen(),
+                s.getPublicHelpPhone(),
+                s.getPublicHelpEmail(),
+                s.getTermsVersion(),
+                published != null ? published.getChildMaxAge() : 12,
+                holdDuration.toMinutes(),
+                java.util.List.of("en", "ta"),
+                "INR");
     }
 
     @Transactional(readOnly = true)

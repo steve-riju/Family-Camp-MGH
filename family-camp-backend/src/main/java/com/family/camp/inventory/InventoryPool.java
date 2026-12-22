@@ -89,4 +89,30 @@ public class InventoryPool {
 		this.totalQuantity = next;
 	}
 
+	/** Checkout: take n places into held (caller checked availability under the pool lock). */
+	public void hold(int n) {
+		if (computedAvailable() < n) {
+			throw new IllegalStateException("pool " + id + " has fewer than " + n + " places");
+		}
+		this.heldQuantity += n;
+	}
+
+	/** Hold expired or released. */
+	public void releaseHold(int n) {
+		this.heldQuantity -= n;
+	}
+
+	/** Paid hold: held → paid-unallocated. */
+	public void convertHeld(int n) {
+		this.heldQuantity -= n;
+		this.paidUnallocatedQuantity += n;
+	}
+
+	/** Late payment re-reservation straight from available (A9b; caller checked availability). */
+	public void reservePaid(int n) {
+		if (computedAvailable() < n) {
+			throw new IllegalStateException("pool " + id + " has fewer than " + n + " places");
+		}
+		this.paidUnallocatedQuantity += n;
+	}
 }

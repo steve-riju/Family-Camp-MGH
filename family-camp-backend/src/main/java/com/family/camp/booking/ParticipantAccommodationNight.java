@@ -67,4 +67,20 @@ public class ParticipantAccommodationNight {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public ParticipantAccommodationNight(Long participantId, LocalDate nightDate, AccommodationType accommodationType,
+			AccommodationPool poolCode) {
+		this.participantId = participantId;
+		this.nightDate = nightDate;
+		this.accommodationType = accommodationType;
+		this.poolCode = poolCode;
+		this.status = Status.PENDING;
+	}
+
+	/** PENDING → CONFIRMED or PAYMENT_REVIEW (docs/17 §3.4); the caller holds the booking lock. */
+	public void settle(Status next) {
+		if (status != Status.PENDING || (next != Status.CONFIRMED && next != Status.PAYMENT_REVIEW)) {
+			throw new IllegalStateException("night " + id + " cannot move from " + status + " to " + next);
+		}
+		this.status = next;
+	}
 }

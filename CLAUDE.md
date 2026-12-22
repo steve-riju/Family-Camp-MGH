@@ -39,6 +39,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 
 ## Commands
 - Backend tests: `cd family-camp-backend && mvn test`. In MockMvc tests use `support.AdminTestSupport.as(admin)` + `xsrf()`; never Spring's `csrf()` post-processor (it swaps the CsrfFilter repository in the shared context). DB tests use profile `test` → `family_camp_test` only (never `family_camp`); credentials from env vars or git-ignored `family-camp-backend/.env` (`DB_USERNAME`, `DB_PASSWORD`). `dev`/`test` profiles import `.env`; production never does.
+- Checkout/payment flows commit several short transactions, so their tests are not `@Transactional`: use `support.BookingDbSupport` (snapshot seeded state, `restore()` in `@AfterEach`), mock `payment.RazorpayGateway` with `@MockitoBean`, and call jobs directly (`app.scheduling.enabled=false` in the test profile).
 - Local MySQL 8.0.39 runs with `log_bin=1` (no triggers without SUPER) and `lower_case_table_names=1` (keep all table names lowercase).
 - Frontend: `npm run build`, `npx ng test --watch=false --browsers=ChromeHeadless`.
 
@@ -69,6 +70,11 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 24. `CLOSED_PERMANENTLY` registration is final: no reopen, pause or window change afterwards.
 25. Event and terms settings stay editable after launch (the pricing lock applies to prices only).
 26. V1 sessions: logout and session expiry are sufficient; disabling an admin takes effect at next login.
+27. Payments: Razorpay **test mode** first (env `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`); live keys later.
+28. Mobile numbers (primary, alternative, lookup): Indian mobiles only — 10 digits starting 6–9; accept +91/0/spaces, store `+91XXXXXXXXXX`.
+29. A11 lookup shows CONFIRMED, PAYMENT_REVIEW ("payment received – under review"), CANCELLED; never unpaid. A13 bounds: age 0–120, name ≤100, church ≤150, place ≤100. A15 hold = 5 min via env. Booking reference format `FC27-XXXXXX`.
+30. Tamil text: drafted by us in `public/i18n/ta.json`, must be reviewed by a native speaker before launch.
+31. Default admin is created only by the env bootstrap (never by a migration). Dev profile URL uses `createDatabaseIfNotExist=true`.
 
 ## Pending
-Non-blocking defaults A6, A11–A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.
+Non-blocking defaults A6, A12, A14, A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.

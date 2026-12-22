@@ -94,4 +94,20 @@ public class Participant {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public Participant(Booking booking, short sortOrder, String fullName, short enteredAge, AgeCategory ageCategory,
+			Gender gender, String churchName, String place, AccommodationType accommodationType, Gender matDormitory,
+			String accommodationPreference) {
+		this.booking = booking;
+		this.sortOrder = sortOrder;
+		this.fullName = fullName;
+		this.enteredAge = enteredAge;
+		this.ageCategory = ageCategory;
+		this.gender = gender;
+		this.churchName = churchName;
+		this.place = place;
+		this.accommodationType = accommodationType;
+		this.matDormitory = matDormitory;
+		this.accommodationPreference = accommodationPreference;
+		this.participantStatus = Status.ACTIVE;
+	}
 }

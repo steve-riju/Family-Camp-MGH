@@ -101,4 +101,53 @@ public class Booking {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public Booking(String publicReference, String primaryMobile, String additionalMobile, String email,
+			String preferredLanguage, Long pricingVersionId, long registrationTotalPaise, long accommodationGrossPaise,
+			long accommodationSubsidyPaise, String termsVersion, Instant termsAcceptedAt) {
+		this.publicReference = publicReference;
+		this.primaryMobile = primaryMobile;
+		this.additionalMobile = additionalMobile;
+		this.email = email;
+		this.preferredLanguage = preferredLanguage;
+		this.bookingStatus = Status.PENDING_PAYMENT;
+		this.paymentStatus = PaymentStatus.NOT_INITIATED;
+		this.pricingVersionId = pricingVersionId;
+		this.currentPriceRevision = 1;
+		this.registrationTotalPaise = registrationTotalPaise;
+		this.accommodationGrossPaise = accommodationGrossPaise;
+		this.accommodationSubsidyPaise = accommodationSubsidyPaise;
+		this.payableTotalPaise = registrationTotalPaise + accommodationGrossPaise - accommodationSubsidyPaise;
+		this.termsVersion = termsVersion;
+		this.termsAcceptedAt = termsAcceptedAt;
+	}
+
+	/** A payment order exists for the latest attempt (docs/17 §3.5 rule 5). */
+	public void markPaymentPending() {
+		if (paymentStatus == PaymentStatus.NOT_INITIATED || paymentStatus == PaymentStatus.FAILED) {
+			this.paymentStatus = PaymentStatus.PENDING;
+		}
+	}
+
+	/** The latest attempt failed; the booking stays PENDING_PAYMENT and may be retried. */
+	public void markPaymentFailed() {
+		if (bookingStatus == Status.PENDING_PAYMENT && paymentStatus != PaymentStatus.PAID) {
+			this.paymentStatus = PaymentStatus.FAILED;
+		}
+	}
+
+	public void confirm(Instant now) {
+		this.bookingStatus = Status.CONFIRMED;
+		this.paymentStatus = PaymentStatus.PAID;
+		this.confirmedAt = now;
+	}
+
+	/** Paid, but accommodation could not be re-reserved (D10, A9b). */
+	public void markPaymentReview() {
+		this.bookingStatus = Status.PAYMENT_REVIEW;
+		this.paymentStatus = PaymentStatus.PAID;
+	}
+
+	public boolean isPendingPayment() {
+		return bookingStatus == Status.PENDING_PAYMENT;
+	}
 }

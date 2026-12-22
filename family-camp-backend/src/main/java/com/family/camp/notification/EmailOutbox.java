@@ -75,4 +75,14 @@ public class EmailOutbox {
 	@Column(name = "sent_at")
 	private Instant sentAt;
 
+	public EmailOutbox(Long bookingId, Template templateCode, String recipientEmail, String dedupeKey, Instant now) {
+		this.bookingId = bookingId;
+		this.templateCode = templateCode;
+		this.recipientEmail = recipientEmail;
+		this.dedupeKey = dedupeKey;
+		this.status = Status.PENDING;
+		this.attemptCount = 0;
+		this.maxAttempts = 6;
+		this.nextAttemptAt = now;
+	}
 }

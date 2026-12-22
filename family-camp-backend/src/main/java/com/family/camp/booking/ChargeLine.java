@@ -57,4 +57,14 @@ public class ChargeLine {
 	@Column(name = "net_paise", nullable = false)
 	private long netPaise;
 
+	public ChargeLine(ParticipantCharge participantCharge, LineType lineType, LocalDate nightDate,
+			AccommodationType accommodationType, long grossPaise, long subsidyPaise) {
+		this.participantCharge = participantCharge;
+		this.lineType = lineType;
+		this.nightDate = nightDate;
+		this.accommodationType = accommodationType;
+		this.grossPaise = grossPaise;
+		this.subsidyPaise = subsidyPaise;
+		this.netPaise = grossPaise - subsidyPaise;
+	}
 }

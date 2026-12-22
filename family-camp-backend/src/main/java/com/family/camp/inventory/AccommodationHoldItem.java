@@ -50,4 +50,13 @@ public class AccommodationHoldItem {
 	@Column(name = "inventory_pool_id", nullable = false)
 	private Long inventoryPoolId;
 
+	public AccommodationHoldItem(Long holdId, Long accommodationNightId, LocalDate nightDate,
+			AccommodationType accommodationType, AccommodationPool poolCode, Long inventoryPoolId) {
+		this.holdId = holdId;
+		this.accommodationNightId = accommodationNightId;
+		this.nightDate = nightDate;
+		this.accommodationType = accommodationType;
+		this.poolCode = poolCode;
+		this.inventoryPoolId = inventoryPoolId;
+	}
 }

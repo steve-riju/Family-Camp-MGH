@@ -99,4 +99,59 @@ public class PaymentTransaction {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public PaymentTransaction(Long paymentOrderId, Long bookingId, String providerPaymentId, Status status,
+			long amountPaise, String currency, String method, VerifiedVia firstVerifiedVia, boolean signatureVerified) {
+		this.paymentOrderId = paymentOrderId;
+		this.bookingId = bookingId;
+		this.providerPaymentId = providerPaymentId;
+		this.status = status;
+		this.amountPaise = amountPaise;
+		this.currency = currency;
+		this.method = method;
+		this.firstVerifiedVia = firstVerifiedVia;
+		this.signatureVerified = signatureVerified;
+	}
+
+	/**
+	 * Monotonic status (docs/17 §7.5 step 2): CREATED → AUTHORIZED → CAPTURED; FAILED only from CREATED or
+	 * AUTHORIZED. A late failure never downgrades a capture. Returns true if the status changed.
+	 */
+	public boolean advance(Status next, long amountPaise, String currency, String method, String errorCode,
+			String errorDescription, boolean signatureVerified, Instant now) {
+		this.signatureVerified |= signatureVerified;
+		if (method != null) {
+			this.method = method;
+		}
+		if (next == status || status == Status.CAPTURED || status == Status.FAILED && next != Status.CAPTURED
+				|| status == Status.AUTHORIZED && next == Status.CREATED) {
+			return false;
+		}
+		this.status = next;
+		this.amountPaise = amountPaise;
+		this.currency = currency;
+		if (next == Status.CAPTURED) {
+			this.capturedAt = now;
+		} else if (next == Status.FAILED) {
+			this.failedAt = now;
+			this.errorCode = truncate(errorCode, 64);
+			this.errorDescription = truncate(errorDescription, 255);
+		}
+		return true;
+	}
+
+	public boolean isApplied() {
+		return appliedAt != null;
+	}
+
+	public void markApplied(ApplicationResult result, Instant now) {
+		if (appliedAt != null) {
+			throw new IllegalStateException("payment transaction " + id + " already applied");
+		}
+		this.applicationResult = result;
+		this.appliedAt = now;
+	}
+
+	private static String truncate(String value, int max) {
+		return value == null || value.length() <= max ? value : value.substring(0, max);
+	}
 }

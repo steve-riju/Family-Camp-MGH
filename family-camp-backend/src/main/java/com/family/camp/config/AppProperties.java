@@ -13,9 +13,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param cors         CORS settings for the Angular frontend
  * @param security     admin login and hashing settings
  * @param bootstrapAdmin one-time first-admin credentials (only used while no admin exists)
+ * @param booking        public booking settings (hold duration A15, reference prefix)
+ * @param rateLimit      public endpoint rate limits (per client IP / per mobile number)
  */
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(ZoneId businessZone, Cors cors, Security security, BootstrapAdmin bootstrapAdmin) {
+public record AppProperties(ZoneId businessZone, Cors cors, Security security, BootstrapAdmin bootstrapAdmin,
+        Booking booking, RateLimit rateLimit, Razorpay razorpay) {
 
     public AppProperties {
         if (businessZone == null) {
@@ -29,6 +32,75 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
         }
         if (bootstrapAdmin == null) {
             bootstrapAdmin = new BootstrapAdmin(null, null, null);
+        }
+        if (booking == null) {
+            booking = new Booking(null, null, 0);
+        }
+        if (rateLimit == null) {
+            rateLimit = new RateLimit(0, 0, 0, 0);
+        }
+        if (razorpay == null) {
+            razorpay = new Razorpay(null, null, null, null, null);
+        }
+    }
+
+    /**
+     * @param holdDuration         accommodation checkout hold (A15: 5 minutes, env HOLD_DURATION)
+     * @param referencePrefix      public booking reference prefix (approved format FC27-XXXXXX)
+     * @param maxParticipants      request-size guard per booking (not an event capacity limit; D8)
+     */
+    public record Booking(Duration holdDuration, String referencePrefix, int maxParticipants) {
+        public Booking {
+            if (holdDuration == null) {
+                holdDuration = Duration.ofMinutes(5);
+            }
+            if (referencePrefix == null || referencePrefix.isBlank()) {
+                referencePrefix = "FC27";
+            }
+            if (maxParticipants <= 0) {
+                maxParticipants = 50;
+            }
+        }
+    }
+
+    /**
+     * Razorpay credentials come only from env (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET);
+     * test-mode keys first (approved decision 27). The key id is public; both secrets never leave the server.
+     *
+     * @param timeout connect and read timeout for provider calls
+     */
+    public record Razorpay(String keyId, String keySecret, String webhookSecret, String baseUrl, Duration timeout) {
+        public Razorpay {
+            keyId = keyId == null ? "" : keyId.trim();
+            keySecret = keySecret == null ? "" : keySecret.trim();
+            webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
+            if (baseUrl == null || baseUrl.isBlank()) {
+                baseUrl = "https://api.razorpay.com/v1";
+            }
+            if (timeout == null) {
+                timeout = Duration.ofSeconds(10);
+            }
+        }
+
+        public boolean configured() {
+            return !keyId.isEmpty() && !keySecret.isEmpty();
+        }
+
+        @Override
+        public String toString() {
+            return "Razorpay[keyId=" + keyId + ", baseUrl=" + baseUrl + "]";
+        }
+    }
+
+    /**
+     * Fixed-window limits per minute (lookup per number: per hour). Single-instance, in-memory.
+     */
+    public record RateLimit(int quotePerMinute, int bookingPerMinute, int lookupPerMinute, int lookupPerNumberPerHour) {
+        public RateLimit {
+            quotePerMinute = quotePerMinute <= 0 ? 30 : quotePerMinute;
+            bookingPerMinute = bookingPerMinute <= 0 ? 10 : bookingPerMinute;
+            lookupPerMinute = lookupPerMinute <= 0 ? 10 : lookupPerMinute;
+            lookupPerNumberPerHour = lookupPerNumberPerHour <= 0 ? 20 : lookupPerNumberPerHour;
         }
     }
 

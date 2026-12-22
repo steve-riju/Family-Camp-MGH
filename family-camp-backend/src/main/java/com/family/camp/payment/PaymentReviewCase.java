@@ -75,4 +75,10 @@ public class PaymentReviewCase {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public PaymentReviewCase(Long bookingId, Long paymentTransactionId, Reason reason) {
+		this.bookingId = bookingId;
+		this.paymentTransactionId = paymentTransactionId;
+		this.reason = reason;
+		this.status = Status.OPEN;
+	}
 }

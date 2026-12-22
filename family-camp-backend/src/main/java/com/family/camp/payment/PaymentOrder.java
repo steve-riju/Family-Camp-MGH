@@ -73,4 +73,46 @@ public class PaymentOrder {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+	public PaymentOrder(Long bookingId, short attemptNo, Long accommodationHoldId, String receipt, long amountPaise) {
+		this.bookingId = bookingId;
+		this.attemptNo = attemptNo;
+		this.accommodationHoldId = accommodationHoldId;
+		this.provider = Provider.RAZORPAY;
+		this.receipt = receipt;
+		this.amountPaise = amountPaise;
+		this.currency = "INR";
+		this.status = Status.CREATING;
+	}
+
+	public void markCreated(String providerOrderId) {
+		requireStatus(Status.CREATING);
+		this.providerOrderId = providerOrderId;
+		this.status = Status.CREATED;
+	}
+
+	public void markCreationFailed() {
+		requireStatus(Status.CREATING);
+		this.status = Status.CREATION_FAILED;
+	}
+
+	public void markPaid() {
+		this.status = Status.PAID;
+	}
+
+	/** A failed payment attempt; the order itself may still be paid later, so only CREATED/ATTEMPTED move. */
+	public void markAttempted() {
+		if (status == Status.CREATED) {
+			this.status = Status.ATTEMPTED;
+		}
+	}
+
+	public boolean isOpen() {
+		return status == Status.CREATED || status == Status.ATTEMPTED;
+	}
+
+	private void requireStatus(Status expected) {
+		if (status != expected) {
+			throw new IllegalStateException("payment order " + id + " is " + status);
+		}
+	}
 }

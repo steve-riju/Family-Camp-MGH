@@ -65,4 +65,19 @@ public class ParticipantCharge {
 	@Column(name = "participant_payable_paise", nullable = false)
 	private long participantPayablePaise;
 
+	public ParticipantCharge(BookingPriceSnapshot snapshot, Long participantId, short enteredAge, AgeCategory ageCategory,
+			AccommodationType accommodationType, int nightCount, long registrationFeePaise, long accommodationGrossPaise,
+			long accommodationSubsidyPaise) {
+		this.snapshot = snapshot;
+		this.participantId = participantId;
+		this.enteredAge = enteredAge;
+		this.ageCategory = ageCategory;
+		this.accommodationType = accommodationType;
+		this.nightCount = (byte) nightCount;
+		this.registrationFeePaise = registrationFeePaise;
+		this.accommodationGrossPaise = accommodationGrossPaise;
+		this.accommodationSubsidyPaise = accommodationSubsidyPaise;
+		this.accommodationNetPaise = accommodationGrossPaise - accommodationSubsidyPaise;
+		this.participantPayablePaise = registrationFeePaise + this.accommodationNetPaise;
+	}
 }

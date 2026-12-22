@@ -63,4 +63,14 @@ public class PaymentReconciliationLog {
 	@Column(name = "note")
 	private String note;
 
+	public PaymentReconciliationLog(Long paymentOrderId, TriggeredBy triggeredBy, String providerStatus,
+			String localStatusBefore, String localStatusAfter, Outcome outcome, String note) {
+		this.paymentOrderId = paymentOrderId;
+		this.triggeredBy = triggeredBy;
+		this.providerStatus = providerStatus;
+		this.localStatusBefore = localStatusBefore;
+		this.localStatusAfter = localStatusAfter;
+		this.outcome = outcome;
+		this.note = note == null || note.length() <= 500 ? note : note.substring(0, 500);
+	}
 }

@@ -53,6 +53,10 @@ public class AdminBootstrap implements ApplicationRunner {
     /** @return true if an admin was created */
     public boolean bootstrap(AppProperties.BootstrapAdmin config) {
         if (!config.configured()) {
+            if (repository.count() == 0) {
+                log.warn("No admin account exists and BOOTSTRAP_ADMIN_USERNAME / BOOTSTRAP_ADMIN_PASSWORD are not set."
+                        + " Set them (environment or family-camp-backend/.env) and restart to create the first admin.");
+            }
             return false;
         }
         Boolean created = transactions.execute(status -> {

@@ -12,4 +12,8 @@ public interface InventoryPoolRepository extends JpaRepository<InventoryPool, Lo
     /** [id, type, pool] without loading entities (the caller then locks and refreshes in id order). */
     @Query("select p.id, p.accommodationType, p.poolCode from InventoryPool p")
     List<Object[]> findPoolIdentities();
+
+    /** [id, night, type, pool] for mapping requested places to pool rows. */
+    @Query("select p.id, p.nightDate, p.accommodationType, p.poolCode from InventoryPool p")
+    List<Object[]> findPoolKeys();
 }
