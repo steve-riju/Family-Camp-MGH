@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
@@ -110,7 +110,7 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
         <h2 class="dash-h">Participants ({{ d.participants.length }})</h2>
         <ul class="bd-people">
           @for (p of d.participants; track $index) {
-            <li [class.bd-person--cancelled]="p.status !== 'ACTIVE'">
+            <li [id]="'p-' + p.id" [class.bd-person--cancelled]="p.status !== 'ACTIVE'" [class.bd-person--target]="target() === 'p-' + p.id">
               <div class="bd-person__head">
                 <span class="avatar" aria-hidden="true">{{ p.fullName.charAt(0).toUpperCase() }}</span>
                 <div>
@@ -278,6 +278,8 @@ export class BookingDetailComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
+  /** "p-<participantId>" when opened from participant search. */
+  readonly target = signal(inject(ActivatedRoute).snapshot.fragment);
 
   readonly b = signal<BookingDetail | null>(null);
   readonly contact = signal<ContactDetails | null>(null);
@@ -295,6 +297,11 @@ export class BookingDetailComponent implements OnInit {
       next: (d) => {
         this.b.set(d);
         this.loading.set(false);
+        const id = this.target();
+        if (id) {
+          // Opened from participant search: bring that person into view once rendered.
+          setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'center' }));
+        }
       },
       error: (e: unknown) => {
         this.loading.set(false);

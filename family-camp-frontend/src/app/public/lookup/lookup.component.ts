@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { indianMobileValidator, maskMobile, normalizeIndianMobile } from '../core/indian-mobile';
@@ -19,11 +20,11 @@ import { HelpContactsComponent } from '../shell/help-contacts.component';
   selector: 'app-lookup',
   standalone: true,
   imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatFormFieldModule, MatInputModule,
-    MatProgressBarModule, TranslateModule, CampDatePipe, HelpContactsComponent],
+    MatProgressBarModule, TranslateModule, CampDatePipe, HelpContactsComponent, RouterLink],
   template: `
     <div class="page">
     <h1 class="page-title">{{ 'lookup.title' | translate }}</h1>
-    <p class="notice">{{ 'privacy.lookupNotice' | translate }}</p>
+    <p class="notice">{{ 'privacy.lookupNotice' | translate }} <a routerLink="/privacy">{{ 'legal.privacyTitle' | translate }}</a></p>
     <form (ngSubmit)="search()" class="pub-lookup-form">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'lookup.mobile' | translate }}</mat-label>

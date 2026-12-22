@@ -111,7 +111,10 @@ import { Quote } from '../core/public.models';
       <mat-card class="section-card">
         <mat-card-content>
           <p class="muted">{{ 'privacy.lookupNotice' | translate }}</p>
-          <p class="muted">{{ 'home.policyPending' | translate }}</p>
+          <p class="muted legal-links">{{ 'legal.readBefore' | translate }}
+            <a routerLink="/privacy" target="_blank">{{ 'legal.privacyTitle' | translate }}</a>
+            <a routerLink="/refund-policy" target="_blank">{{ 'legal.refundTitle' | translate }}</a>
+          </p>
           <mat-checkbox [(ngModel)]="accepted">{{ 'review.accept' | translate: { version: camp()?.termsVersion ?? '' } }}</mat-checkbox>
           @if (hasAccommodation()) {
             <p class="notice">{{ 'review.holdNotice' | translate: { minutes: camp()?.holdMinutes ?? 5 } }}</p>

@@ -92,6 +92,17 @@ public class DuplicateService {
         return out;
     }
 
+    /** Every participant currently in a suspected pair. */
+    @Transactional(readOnly = true)
+    public Set<Long> suspectedIds() {
+        Set<Long> ids = new HashSet<>();
+        for (Pair p : pairs()) {
+            ids.add(p.a().participantId());
+            ids.add(p.b().participantId());
+        }
+        return ids;
+    }
+
     /** Groups of people who may be the same person (pairs joined transitively), largest first. */
     @Transactional(readOnly = true)
     public List<List<Person>> groups() {

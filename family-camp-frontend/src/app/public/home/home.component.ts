@@ -124,7 +124,10 @@ import { KolamComponent } from '../shell/kolam.component';
         <section class="block block--quiet">
           <h2 class="block__title">{{ 'home.policies' | translate }}</h2>
           <p>{{ 'privacy.lookupNotice' | translate }}</p>
-          <p class="fine">{{ 'home.policyPending' | translate }}</p>
+          <p class="legal-links">
+            <a routerLink="/privacy">{{ 'legal.privacyTitle' | translate }}</a>
+            <a routerLink="/refund-policy">{{ 'legal.refundTitle' | translate }}</a>
+          </p>
         </section>
       </div>
     }

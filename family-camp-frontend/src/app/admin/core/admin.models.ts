@@ -233,6 +233,44 @@ export interface DashboardPoolNight {
 export type AdminBookingStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'PAYMENT_REVIEW' | 'CANCELLED';
 
 /** List/export filters; the export uses exactly the same object so it matches the screen. */
+/** docs/06 §5 participant search. Empty strings = no filter. */
+export interface ParticipantFilters {
+  q?: string;
+  scope?: '' | 'CANCELLED' | 'UNPAID';
+  ageClass?: '' | 'CHILD' | 'ADULT';
+  gender?: '' | 'MALE' | 'FEMALE';
+  day?: string;
+  accommodation?: '' | 'ANY' | 'NONE' | 'BED' | 'MAT_MALE' | 'MAT_FEMALE';
+  room?: '' | 'AWAITING' | 'ALLOCATED' | 'REVIEW';
+  duplicates?: boolean;
+  sort?: string;
+}
+
+export interface ParticipantRow {
+  id: number;
+  fullName: string;
+  age: number;
+  ageCategory: 'CHILD' | 'ADULT';
+  gender: 'MALE' | 'FEMALE';
+  churchName: string;
+  place: string;
+  status: 'ACTIVE' | 'CANCELLED';
+  bookingReference: string;
+  bookingStatus: AdminBookingStatus;
+  attendanceDates: string[];
+  accommodationType: 'BED' | 'MAT' | null;
+  pool: 'FAMILY' | 'MALE' | 'FEMALE' | null;
+  nights: { night: string; status: string; room: string | null }[];
+  possibleDuplicate: boolean;
+}
+
+export interface ParticipantPage {
+  items: ParticipantRow[];
+  total: number;
+  page: number;
+  size: number;
+}
+
 export interface BookingFilters {
   q?: string;
   status?: AdminBookingStatus | '';

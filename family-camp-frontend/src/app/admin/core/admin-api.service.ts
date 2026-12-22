@@ -15,6 +15,8 @@ import {
   ChangePreview,
   ChangeResult,
   Modification,
+  ParticipantFilters,
+  ParticipantPage,
   RefundInput,
   BookingFilters,
   BookingPage,
@@ -62,6 +64,15 @@ export class AdminApiService {
   getBookings(filters: BookingFilters, page: number, size: number): Observable<BookingPage> {
     const params = bookingParams(filters).set('page', page).set('size', size);
     return this.unwrap(this.http.get<ApiResponse<BookingPage>>(`${this.base}/bookings`, { params }));
+  }
+  getParticipants(filters: ParticipantFilters, page: number, size: number): Observable<ParticipantPage> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    for (const [k, v] of Object.entries(filters)) {
+      if (v !== '' && v !== false && v !== undefined && v !== null) {
+        params = params.set(k, String(v));
+      }
+    }
+    return this.unwrap(this.http.get<ApiResponse<ParticipantPage>>(`${this.base}/participants`, { params }));
   }
   getBooking(reference: string): Observable<BookingDetail> {
     return this.get<BookingDetail>(`/bookings/${encodeURIComponent(reference)}`);

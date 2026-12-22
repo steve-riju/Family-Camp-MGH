@@ -37,6 +37,10 @@ import { HelpContactsComponent } from './help-contacts.component';
     <footer class="site-footer">
       <div class="site-footer__inner">
         <app-help-contacts />
+        <nav class="site-footer__legal" [attr.aria-label]="'legal.nav' | translate">
+          <a routerLink="/privacy">{{ 'legal.privacyTitle' | translate }}</a>
+            <a routerLink="/refund-policy">{{ 'legal.refundTitle' | translate }}</a>
+        </nav>
         <div class="site-footer__bottom">
           <p>{{ 'footer.organiser' | translate }}</p>
           <a routerLink="/admin" class="footer-admin"><mat-icon aria-hidden="true">admin_panel_settings</mat-icon>{{ 'footer.admin' | translate }}</a>

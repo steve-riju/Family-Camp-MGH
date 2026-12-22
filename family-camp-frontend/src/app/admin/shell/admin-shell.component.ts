@@ -84,6 +84,7 @@ export class AdminShellComponent {
   readonly nav = [
     { path: '/admin/dashboard', icon: 'space_dashboard', label: 'Dashboard' },
     { path: '/admin/bookings', icon: 'groups', label: 'Bookings' },
+    { path: '/admin/participants', icon: 'person_search', label: 'Participants' },
     { path: '/admin/allocation', icon: 'bed', label: 'Room allocation' },
     { path: '/admin/reports', icon: 'summarize', label: 'Reports' },
     { path: '/admin/payment-reviews', icon: 'rule', label: 'Payment reviews' },

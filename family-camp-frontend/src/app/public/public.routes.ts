@@ -19,6 +19,14 @@ export const PUBLIC_ROUTES: Routes = [
         path: 'booking/confirmation/:reference',
         loadComponent: () => import('./confirmation/confirmation.component').then((m) => m.ConfirmationComponent),
       },
+      {
+        path: 'privacy', data: { doc: 'privacy-notice' }, title: 'Privacy notice',
+        loadComponent: () => import('./legal/legal-page.component').then((m) => m.LegalPageComponent),
+      },
+      {
+        path: 'refund-policy', data: { doc: 'refund-policy' }, title: 'Cancellation and refund policy',
+        loadComponent: () => import('./legal/legal-page.component').then((m) => m.LegalPageComponent),
+      },
       { path: 'booking/lookup', loadComponent: () => import('./lookup/lookup.component').then((m) => m.LookupComponent) },
     ],
   },

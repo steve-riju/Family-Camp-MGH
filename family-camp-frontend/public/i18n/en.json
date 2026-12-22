@@ -59,7 +59,6 @@
     "availability": "Accommodation availability",
     "availabilityNote": "Availability changes as people book. It is confirmed only when you reach payment.",
     "policies": "Privacy and refund policy",
-    "policyPending": "The full privacy notice and cancellation/refund policy will be published here before registration opens.",
     "venue": {
       "title": "Venue",
       "openMap": "Open in Google Maps",
@@ -261,5 +260,15 @@
     "NETWORK_ERROR": "Unable to reach the server. Check your internet connection.",
     "INTERNAL_ERROR": "Something went wrong. Please try again.",
     "UNKNOWN_ERROR": "Something went wrong. Please try again."
+  },
+  "legal": {
+    "privacyTitle": "Privacy notice",
+    "refundTitle": "Cancellation and refund policy",
+    "contents": "Contents",
+    "print": "Print",
+    "loadError": "This page could not be loaded. Please try again.",
+    "nav": "Policies",
+    "englishOnly": "This document is available in English only.",
+    "readBefore": "Please read before you pay:"
   }
 }
