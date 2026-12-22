@@ -87,12 +87,15 @@ public class BookingChangeService {
     private final CampNightRepository campNights;
     private final AuditService audit;
     private final NotificationService notifications;
+    private final DuplicateService duplicates;
     private final Clock clock;
     private final ZoneId zone;
 
     public BookingChangeService(JdbcTemplate jdbc, EntityManager em, RowLocks locks, HoldService holdService,
             BookingRequestValidator validator, CampDateRepository campDates, CampNightRepository campNights,
-            AuditService audit, NotificationService notifications, Clock clock, AppProperties props) {
+            AuditService audit, NotificationService notifications, Clock clock, AppProperties props,
+            DuplicateService duplicates) {
+        this.duplicates = duplicates;
         this.jdbc = jdbc;
         this.em = em;
         this.locks = locks;
@@ -196,6 +199,7 @@ public class BookingChangeService {
                 reason, Map.of("payablePaise", previousPayable), after);
         notifications.queueEmail(booking.getId(), EmailOutbox.Template.BOOKING_MODIFIED, booking.getEmail(),
                 "BOOKING_MODIFIED:mod:" + mod.getId());
+        duplicates.notifyIfSuspected(booking.getId(), booking.getPublicReference()); // D6: names/ages may now match
         ChangePreview p = preview(previousPayable, booking.getPayableTotalPaise(), plan.changes(), plan.roomsReleased(), List.of());
         return new ChangeResult(mod.getId(), p.difference(), p.settlement(), p);
     }

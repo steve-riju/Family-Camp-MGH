@@ -12,6 +12,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.family.camp.booking.Booking;
+import com.family.camp.booking.DuplicateService;
 import com.family.camp.booking.ParticipantAccommodationNight;
 import com.family.camp.booking.ParticipantAccommodationNightRepository;
 import com.family.camp.common.persistence.RowLocks;
@@ -64,12 +65,14 @@ public class PaymentApplicationService {
     private final EntityManager em;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final DuplicateService duplicates;
 
     public PaymentApplicationService(PaymentOrderRepository orders, PaymentTransactionRepository transactions,
             PaymentReviewCaseRepository reviewCases, AccommodationHoldRepository holds,
             ParticipantAccommodationNightRepository nights, HoldService holdService, NotificationService notifications,
             CampSettingsService settings, RowLocks locks, EntityManager em, Clock clock,
-            PlatformTransactionManager txManager) {
+            PlatformTransactionManager txManager, DuplicateService duplicates) {
+        this.duplicates = duplicates;
         this.orders = orders;
         this.transactions = transactions;
         this.reviewCases = reviewCases;
@@ -222,6 +225,7 @@ public class PaymentApplicationService {
                 "BOOKING_CONFIRMATION:booking:" + booking.getId());
         notifications.queueEmail(booking.getId(), EmailOutbox.Template.PAYMENT_RECEIPT, booking.getEmail(),
                 "PAYMENT_RECEIPT:txn:" + txn.getId());
+        duplicates.notifyIfSuspected(booking.getId(), booking.getPublicReference()); // D6: warn only
         return result;
     }
 

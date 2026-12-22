@@ -12,13 +12,14 @@ import { PublicApiService } from '../core/public-api.service';
 import { errorKey } from '../core/public-errors';
 import { CampDatePipe } from '../core/public-format';
 import { LookupBooking } from '../core/public.models';
+import { HelpContactsComponent } from '../shell/help-contacts.component';
 
 /** docs/03 §5 "Find my booking": mobile only, approved fields only, privacy notice shown first. */
 @Component({
   selector: 'app-lookup',
   standalone: true,
   imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatFormFieldModule, MatInputModule,
-    MatProgressBarModule, TranslateModule, CampDatePipe],
+    MatProgressBarModule, TranslateModule, CampDatePipe, HelpContactsComponent],
   template: `
     <div class="page">
     <h1 class="page-title">{{ 'lookup.title' | translate }}</h1>
@@ -74,6 +75,7 @@ import { LookupBooking } from '../core/public.models';
         </mat-card>
       }
     }
+    <app-help-contacts [only]="['payment']" />
     </div>
   `,
 })

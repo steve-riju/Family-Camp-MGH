@@ -325,6 +325,8 @@ export interface BookingDetail {
   refunds: Refund[];
   manualCollections: ManualCollection[];
   modifications: Modification[];
+  /** D6: participants who may already be registered in another paid booking (warning only). */
+  duplicates: DuplicateWarning[];
   emails: { id: number; template: string; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null }[];
   history: { at: string; actor: string; action: string; reason: string | null }[];
 }
@@ -463,6 +465,18 @@ export interface ManualCollectionInput {
   note: string;
   /** The recorded difference (D9) this money settles. */
   modificationId?: number | null;
+}
+
+export interface DuplicateWarning {
+  participantId: number;
+  participantName: string;
+  otherParticipantId: number;
+  otherName: string;
+  otherAge: number;
+  otherChurch: string;
+  otherPlace: string;
+  otherReference: string;
+  otherBookingStatus: string;
 }
 
 // ---- D9 edits and cancellations

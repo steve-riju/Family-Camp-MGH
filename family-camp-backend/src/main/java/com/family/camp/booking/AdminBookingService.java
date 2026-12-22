@@ -75,10 +75,13 @@ public class AdminBookingService {
     private final AdminPaymentReviewService reviews;
     private final ManualCollectionService collections;
     private final BookingChangeService changes;
+    private final DuplicateService duplicates;
 
     public AdminBookingService(JdbcTemplate jdbc, AuditService audit, AppProperties props,
-            AdminPaymentReviewService reviews, ManualCollectionService collections, BookingChangeService changes) {
+            AdminPaymentReviewService reviews, ManualCollectionService collections, BookingChangeService changes,
+            DuplicateService duplicates) {
         this.changes = changes;
+        this.duplicates = duplicates;
         this.jdbc = jdbc;
         this.reviews = reviews;
         this.collections = collections;
@@ -160,7 +163,7 @@ public class AdminBookingService {
                 new Financials(num(fin, "captured_paise"), num(fin, "collected_paise"), num(fin, "refunded_paise"),
                         num(fin, "balance_paise")),
                 participants(id, revision), paymentAttempts(id), reviewCases(id), reviews.refunds(id), collections.list(id),
-                emails(id), changes.modifications(id), history(id));
+                emails(id), changes.modifications(id), duplicates.warningsFor(id), history(id));
     }
 
     /** Full contact details for one booking; every reveal is audited (docs/06 §4: masked by default). */

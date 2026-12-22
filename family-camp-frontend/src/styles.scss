@@ -345,6 +345,13 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
   &:hover { text-decoration: underline; }
 }
 .page .help { margin-top: 28px; padding: 16px; border-radius: 12px; background: var(--leaf-tint); }
+.help__group { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
+.help__label { flex: 0 0 100%; margin-top: 6px; font-size: 0.85rem; opacity: 0.8; }
+.venue__name { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 1.05rem; }
+.venue__name mat-icon { color: var(--kumkum); }
+.venue__map { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 360px; border: 0; border-radius: 12px; background: var(--leaf-tint); }
+.venue__link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; color: var(--leaf-deep); font-weight: 500; }
+.venue__link mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
 @media print {
   .site-header, .site-footer, .pub-no-print, .skip-link, app-help-contacts { display: none !important; }
@@ -624,3 +631,7 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .be-preview { border-color: var(--leaf-deep); }
 .cx-choice { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
 .cx-people { display: flex; flex-direction: column; margin-bottom: 8px; }
+.bd-dup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0 50px; padding: 8px 12px; border-radius: 10px; background: #fbf0d6; }
+.bd-dup > mat-icon { font-size: 18px; width: 18px; height: 18px; color: #8a5a00; }
+.bd-dup > span { flex: 1; min-width: 200px; }
+@media (max-width: 599.98px) { .bd-dup { margin-left: 0; } }

@@ -30,6 +30,7 @@ public final class AuditAction {
     public static final String BOOKING_CANCELLED = "BOOKING_CANCELLED";
     public static final String PARTICIPANTS_CANCELLED = "PARTICIPANTS_CANCELLED";
     public static final String DIFFERENCE_WAIVED = "DIFFERENCE_WAIVED";
+    public static final String DUPLICATE_DISMISSED = "DUPLICATE_DISMISSED";
 
     private AuditAction() {
     }

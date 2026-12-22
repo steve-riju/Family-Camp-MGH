@@ -22,7 +22,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Controllers thin; rules in services; DTOs only (never expose entities).
 - Responses: `common.response.ApiResponse` envelope `{success, data | error{code,message,fieldErrors}, meta{requestId}}`.
 - Errors: throw `common.exception.BusinessException(ErrorCode)`; `GlobalExceptionHandler` maps everything. Never leak stack traces/SQL/provider payloads.
-- Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V11 + `R__reporting_views`, from approved `docs/17` v0.3); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
+- Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V12 + `R__reporting_views`; V1–V11 from approved `docs/17` v0.3, V12 = `duplicate_dismissal`); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
 - Concurrency (docs/17 §7): lock order booking → payment_order → payment_transaction → accommodation_hold → room → inventory_pool (ids asc); admin setup prefixes building → floor → room. Lock the parent before inserting children; conditional status updates; no locks across transactions or provider calls. Read ids with scalar queries before a locked read (a locked query does not refresh an already-loaded entity); pools are locked via `em.refresh(p, PESSIMISTIC_WRITE)`.
 - Money = integer paise (`long`). Timestamps stored UTC; business rules use `app.business-zone` (Asia/Kolkata). Camp dates are `DATE`.
 - Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
@@ -52,7 +52,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 6. Release plan: R1 = public launch scope; R2 = rooms/allocation, refunds, reports (before ~10 Jan).
 7. Registration window (D1/D2): defaults open 26 Dec 2026 00:00 IST, close 15 Jan 2027 23:59 IST (A7 approved: closing minute is included, accepted to 23:59:59.999; stored `closes_at` = exclusive next minute; API `registrationClosesAt` = closing minute). NOT hardcoded: admin can change close time, extend/reduce, pause, reopen, close permanently. All audited. IST everywhere.
 8. Room stock (D4): configured once per room, applies independently to each night (15 & 16 Jan); availability tracked per night.
-9. Booking contact who attends must be a participant (D5). Duplicates: warn admin, never auto-merge (D6).
+9. Booking contact who attends must be a participant (D5). Duplicates (D6): warn admin, never block or merge. Possible duplicate = same normalised name (case/spaces/punctuation ignored) + age ±1 in different CONFIRMED/PAYMENT_REVIEW bookings; shown as notification on confirm/edit, on booking detail and in the duplicates report; admin may mark a pair "not a duplicate" (reason, audited).
 10. Emails (D7): R1 booking confirmation + payment receipt; R2 room-allocation email on each change (an unsent one already covers later changes; content rendered at send time). Outbox worker sends via SMTP (env `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, optional `MAIL_FROM`); idle until a password is set; never sent from tests; mail health check disabled.
 11. Accommodation fully optional (D8): never block registration because accommodation is sold out; any combination of attendance days; no participant cap.
 12. Admin edits (D9): allowed on paid bookings; warn with previous/revised/difference; reason mandatory; audited; never auto-charge/refund; record difference for manual settlement.
@@ -80,4 +80,4 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 34. Payment review (D10/B4): resolutions are server-checked; refunds are only recorded (never initiated); accommodation is provided only if every needed night is free (never overbook). ALTERNATIVE_ACCEPTED / BOOKING_REINSTATED wait for R2 edits/cancellations.
 
 ## Pending
-Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; `MAIL_PASSWORD` (Gmail App Password).
+Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; hosting/domain; **replace placeholder email `abc@gmail.com`** in `public/core/camp-info.ts` (venue + public contacts live there) and in admin Event settings (help email used by emails); Razorpay live; `MAIL_PASSWORD` (Gmail App Password).

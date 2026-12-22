@@ -15,7 +15,13 @@
   "help": {
     "title": "Need help with a booking or payment?",
     "phone": "Phone",
-    "email": "Email"
+    "email": "Email",
+    "paymentTitle": "Questions about your payment status?",
+    "group": {
+      "general": "General enquiries",
+      "accommodation": "Accommodation",
+      "payment": "Payment"
+    }
   },
   "common": {
     "next": "Next",
@@ -53,7 +59,12 @@
     "availability": "Accommodation availability",
     "availabilityNote": "Availability changes as people book. It is confirmed only when you reach payment.",
     "policies": "Privacy and refund policy",
-    "policyPending": "The full privacy notice and cancellation/refund policy will be published here before registration opens."
+    "policyPending": "The full privacy notice and cancellation/refund policy will be published here before registration opens.",
+    "venue": {
+      "title": "Venue",
+      "openMap": "Open in Google Maps",
+      "mapTitle": "Map showing {{venue}}"
+    }
   },
   "status": {
     "registration": {

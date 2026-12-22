@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
 
 import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
-import { BookingDetail, ChangeResult, ContactDetails, ManualCollectionInput, Modification, Refund, RefundInput } from '../core/admin.models';
+import { BookingDetail, ChangeResult, ContactDetails, DuplicateWarning, ManualCollectionInput, Modification, Refund, RefundInput } from '../core/admin.models';
 import { IstPipe, PaisePipe, applyServerErrors, formatPaise } from '../core/format';
 import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.component';
 import { ChangeRefundDialogComponent, ManualCollectionDialogComponent, RefundProcessedDialogComponent } from '../payments/money-dialogs.component';
@@ -50,6 +50,10 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
 
       @if (d.bookingStatus === 'PENDING_PAYMENT') {
         <p class="notice">This is an unpaid checkout, not a registration. It is not counted anywhere (A8).</p>
+      }
+      @if (d.duplicates.length) {
+        <p class="notice notice--timer">Some participants may already be registered in another booking. Check them below.
+          Nothing is merged automatically.</p>
       }
       @for (r of openReviews(); track r.id) {
         <p class="notice notice--final"><strong>Open payment review:</strong> {{ human(r.reason) }} (raised {{ r.createdAt | ist }}).
@@ -117,6 +121,14 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
                 @if (p.status !== 'ACTIVE') { <span class="pill" data-state="CANCELLED">Cancelled</span> }
                 @if (p.charge) { <span class="bd-person__amount">{{ p.charge.payable | paise }}</span> }
               </div>
+              @for (w of duplicatesOf(p.id); track w.otherParticipantId) {
+                <div class="bd-dup" role="note">
+                  <mat-icon aria-hidden="true">content_copy</mat-icon>
+                  <span>Possible duplicate: <strong>{{ w.otherName }}</strong>, {{ w.otherAge }} years, {{ w.otherChurch }}, {{ w.otherPlace }}
+                    in <a [routerLink]="['/admin/bookings', w.otherReference]">{{ w.otherReference }}</a> ({{ statusLabel(w.otherBookingStatus) }})</span>
+                  <button mat-button type="button" (click)="notDuplicate(w)">Not a duplicate</button>
+                </div>
+              }
               <dl class="bd-dl">
                 <dt>Attending</dt><dd>{{ days(p.attendanceDates) }}</dd>
                 <dt>Stay</dt>
@@ -378,6 +390,26 @@ export class BookingDetailComponent implements OnInit {
       if (reason) {
         this.api.waiveDifference(m.id, { version: m.version, reason }).subscribe({
           next: () => this.done('Difference waived.'),
+          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
+        });
+      }
+    });
+  }
+
+  duplicatesOf(participantId: number): DuplicateWarning[] {
+    return (this.b()?.duplicates ?? []).filter((w) => w.participantId === participantId);
+  }
+
+  notDuplicate(w: DuplicateWarning): void {
+    const data: ReasonDialogData = {
+      title: 'Not a duplicate',
+      message: `${w.participantName} and ${w.otherName} (${w.otherReference}) are different people. The warning stops for this pair.`,
+      confirmLabel: 'Mark as not a duplicate', requireReason: true,
+    };
+    this.dialog.open(ReasonDialogComponent, { data, width: '480px', maxWidth: '95vw' }).afterClosed().subscribe((reason?: string) => {
+      if (reason) {
+        this.api.dismissDuplicate({ participantId: w.participantId, otherParticipantId: w.otherParticipantId, reason }).subscribe({
+          next: () => this.done('Marked as not a duplicate.'),
           error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
         });
       }

@@ -31,14 +31,17 @@ import jakarta.validation.Valid;
 public class AdminBookingController {
 
     private final BookingChangeService changes;
+    private final DuplicateService duplicates;
 
     static final MediaType XLSX = MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private final AdminBookingService service;
     private final BookingExportService exports;
 
-    public AdminBookingController(AdminBookingService service, BookingExportService exports, BookingChangeService changes) {
+    public AdminBookingController(AdminBookingService service, BookingExportService exports, BookingChangeService changes,
+            DuplicateService duplicates) {
         this.changes = changes;
+        this.duplicates = duplicates;
         this.service = service;
         this.exports = exports;
     }
@@ -110,6 +113,13 @@ public class AdminBookingController {
     public ApiResponse<BookingChangeDtos.ChangeResult> cancel(@PathVariable String reference,
             @Valid @RequestBody BookingChangeDtos.CancelRequest req) {
         return ApiResponse.ok(changes.applyCancel(reference, req));
+    }
+
+    /** D6: the two participants are different people; stops the warning. Audited on both bookings. */
+    @PostMapping("/duplicates/dismiss")
+    public ApiResponse<Void> dismissDuplicate(@Valid @RequestBody AdminBookingDtos.DismissDuplicateRequest req) {
+        duplicates.dismiss(req.participantId(), req.otherParticipantId(), req.reason());
+        return ApiResponse.ok(null);
     }
 
     @PostMapping("/modifications/{id}/waive")

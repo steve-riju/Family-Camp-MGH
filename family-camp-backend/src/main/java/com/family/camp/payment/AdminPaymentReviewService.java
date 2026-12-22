@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.family.camp.audit.AuditAction;
 import com.family.camp.audit.AuditService;
 import com.family.camp.booking.Booking;
+import com.family.camp.booking.DuplicateService;
 import com.family.camp.booking.BookingModification;
 import com.family.camp.booking.BookingPriceSnapshot;
 import com.family.camp.booking.ChargeLine;
@@ -82,6 +83,7 @@ public class AdminPaymentReviewService {
     private final ParticipantAccommodationNightRepository nights;
     private final AdminNotificationRepository notificationRepo;
     private final NotificationService notifications;
+    private final DuplicateService duplicates;
     private final AuditService audit;
     private final Clock clock;
     private final ZoneId zone;
@@ -90,7 +92,8 @@ public class AdminPaymentReviewService {
     public AdminPaymentReviewService(JdbcTemplate jdbc, EntityManager em, RowLocks locks, HoldService holdService,
             InventoryPoolRepository pools, ParticipantAccommodationNightRepository nights,
             AdminNotificationRepository notificationRepo, NotificationService notifications, AuditService audit,
-            Clock clock, AppProperties props, PlatformTransactionManager txManager) {
+            Clock clock, AppProperties props, PlatformTransactionManager txManager, DuplicateService duplicates) {
+        this.duplicates = duplicates;
         this.jdbc = jdbc;
         this.em = em;
         this.locks = locks;
@@ -584,6 +587,8 @@ public class AdminPaymentReviewService {
     }
 
     private void queueConfirmationEmails(Booking booking, PaymentTransaction txn) {
+        em.flush();
+        duplicates.notifyIfSuspected(booking.getId(), booking.getPublicReference()); // D6
         notifications.queueEmail(booking.getId(), EmailOutbox.Template.BOOKING_CONFIRMATION, booking.getEmail(),
                 "BOOKING_CONFIRMATION:booking:" + booking.getId());
         if (txn != null) {

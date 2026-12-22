@@ -5,6 +5,9 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { catchError, forkJoin, of } from 'rxjs';
 
+import { DomSanitizer } from '@angular/platform-browser';
+
+import { VENUE } from '../core/camp-info';
 import { CampStore } from '../core/camp.store';
 import { PublicApiService } from '../core/public-api.service';
 import { errorKey } from '../core/public-errors';
@@ -108,6 +111,16 @@ import { KolamComponent } from '../shell/kolam.component';
           </section>
         }
 
+        <section class="block venue">
+          <h2 class="block__title">{{ 'home.venue.title' | translate }}</h2>
+          <p class="venue__name"><mat-icon aria-hidden="true">place</mat-icon><span><b>{{ venue.name }}</b>, {{ venue.place }}</span></p>
+          <iframe class="venue__map" [src]="mapUrl" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen
+                  [title]="'home.venue.mapTitle' | translate: { venue: venue.name + ', ' + venue.place }"></iframe>
+          <a class="venue__link" [href]="venue.mapLink" target="_blank" rel="noopener">
+            <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ 'home.venue.openMap' | translate }}
+          </a>
+        </section>
+
         <section class="block block--quiet">
           <h2 class="block__title">{{ 'home.policies' | translate }}</h2>
           <p>{{ 'privacy.lookupNotice' | translate }}</p>
@@ -119,6 +132,9 @@ import { KolamComponent } from '../shell/kolam.component';
 })
 export class HomeComponent implements OnInit {
   private readonly api = inject(PublicApiService);
+  readonly venue = VENUE;
+  /** A fixed Google Maps embed URL from camp-info.ts, never user input. */
+  readonly mapUrl = inject(DomSanitizer).bypassSecurityTrustResourceUrl(VENUE.mapEmbedUrl);
   private readonly campStore = inject(CampStore);
 
   readonly camp = this.campStore.camp;

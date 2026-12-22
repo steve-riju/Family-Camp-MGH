@@ -11,6 +11,7 @@ import {
   BookingCancelInput,
   BookingDetail,
   BookingEditInput,
+  DuplicateWarning,
   ChangePreview,
   ChangeResult,
   Modification,
@@ -110,6 +111,10 @@ export class AdminApiService {
   /** Only records a refund made outside the app. */
   recordChangeRefund(reference: string, body: { modificationId: number; refund: RefundInput; reason: string }): Observable<Refund> {
     return this.post<Refund>(`/bookings/${encodeURIComponent(reference)}/refunds`, body);
+  }
+  /** D6: the two participants are different people. Audited on both bookings. */
+  dismissDuplicate(body: { participantId: number; otherParticipantId: number; reason: string }): Observable<void> {
+    return this.post<void>('/bookings/duplicates/dismiss', body);
   }
   waiveDifference(modificationId: number, body: { version: number; reason: string }): Observable<Modification> {
     return this.post<Modification>(`/bookings/modifications/${modificationId}/waive`, body);

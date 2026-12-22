@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
@@ -80,7 +81,7 @@ describe('BookingDetailComponent', () => {
     confirmedAt: null, cancelledAt: null, version: 1,
     totals: { revision: 1, registration: 30000, accommodationGross: 60000, accommodationSubsidy: 30000, payable: 60000 },
     financials: { captured: 60000, manualCollected: 0, refunded: 0, balance: 0 },
-    participants: [], paymentAttempts: [], reviewCases: [], refunds: [], manualCollections: [], emails: [], modifications: [], history: [],
+    participants: [], paymentAttempts: [], reviewCases: [], refunds: [], manualCollections: [], emails: [], modifications: [], duplicates: [], history: [],
   } as BookingDetail;
 
   it('keeps contact masked until the admin asks, then shows the revealed details', () => {
@@ -106,6 +107,29 @@ describe('BookingDetailComponent', () => {
     expect(api.revealContact).toHaveBeenCalledWith('FC27-ABC234');
     expect(el.textContent).toContain('+919876543210');
     expect(el.textContent).toContain('anita@example.com');
+  });
+
+  it('shows duplicate warnings on the matching participant and dismisses them with a reason', () => {
+    const api = jasmine.createSpyObj<AdminApiService>('AdminApiService', ['getBooking', 'dismissDuplicate']);
+    api.getBooking.and.returnValue(of({ ...DETAIL,
+      participants: [{ id: 5, fullName: 'Ravi Kumar', age: 40, ageCategory: 'ADULT', gender: 'MALE', churchName: 'MGH', place: 'Madurai',
+        status: 'ACTIVE', attendanceDates: [], accommodationType: null, matDormitory: null, accommodationPreference: null, nights: [], charge: null }],
+      duplicates: [{ participantId: 5, participantName: 'Ravi Kumar', otherParticipantId: 9, otherName: 'ravi kumar', otherAge: 41,
+        otherChurch: 'MGH', otherPlace: 'Madurai', otherReference: 'FC27-XYZ789', otherBookingStatus: 'CONFIRMED' }] } as BookingDetail));
+    api.dismissDuplicate.and.returnValue(of(undefined));
+    TestBed.configureTestingModule({
+      imports: [BookingDetailComponent],
+      providers: [provideNoopAnimations(), provideRouter([]), { provide: AdminApiService, useValue: api }],
+    });
+    const f = TestBed.createComponent(BookingDetailComponent);
+    f.componentRef.setInput('reference', 'FC27-ABC234');
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Possible duplicate');
+    expect(el.textContent).toContain('FC27-XYZ789');
+    spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => of('Father and son') } as MatDialogRef<unknown>);
+    f.componentInstance.notDuplicate(f.componentInstance.duplicatesOf(5)[0]);
+    expect(api.dismissDuplicate).toHaveBeenCalledWith({ participantId: 5, otherParticipantId: 9, reason: 'Father and son' });
   });
 
   it('offers edit and cancel only on confirmed bookings and lists recorded differences', () => {

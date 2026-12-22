@@ -35,6 +35,13 @@ public final class AdminBookingDtos {
             OffsetDateTime confirmedAt) {
     }
 
+    /** Marks a suspected pair as different people (D6). */
+    public record DismissDuplicateRequest(
+            @jakarta.validation.constraints.NotNull Long participantId,
+            @jakarta.validation.constraints.NotNull Long otherParticipantId,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500) String reason) {
+    }
+
     public record BookingDetail(
             String reference,
             String bookingStatus,
@@ -59,6 +66,8 @@ public final class AdminBookingDtos {
             List<com.family.camp.payment.AdminPaymentReviewDtos.ManualCollectionView> manualCollections,
             List<EmailStatus> emails,
             List<BookingChangeDtos.ModificationView> modifications,
+            /** D6: participants who may already be registered in another booking (warning only). */
+            List<DuplicateService.Warning> duplicates,
             List<HistoryEntry> history) {
     }
 

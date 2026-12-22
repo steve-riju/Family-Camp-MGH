@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.family.camp.common.exception.BusinessException;
 import com.family.camp.common.exception.ErrorCode;
+import com.family.camp.booking.DuplicateService;
 import com.family.camp.config.AppProperties;
 import com.family.camp.report.ReportDtos.Catalog;
 import com.family.camp.report.ReportDtos.Column;
@@ -50,10 +51,12 @@ public class ReportService {
     private static final String AGE_LABEL = "CASE p.age_category WHEN 'CHILD' THEN 'Child' ELSE 'Adult' END";
 
     private final JdbcTemplate jdbc;
+    private final DuplicateService duplicateService;
     private final Clock clock;
     private final ZoneId zone;
 
-    public ReportService(JdbcTemplate jdbc, Clock clock, AppProperties props) {
+    public ReportService(JdbcTemplate jdbc, Clock clock, AppProperties props, DuplicateService duplicateService) {
+        this.duplicateService = duplicateService;
         this.jdbc = jdbc;
         this.clock = clock;
         this.zone = props.businessZone();
@@ -80,6 +83,7 @@ public class ReportService {
             case ROOMS -> rooms(f);
             case STAY -> stay(f);
             case ALLOCATIONS -> allocations(f);
+            case DUPLICATES -> duplicates();
             case PAYMENTS -> payments(f);
             case SUBSIDIES -> subsidies(f);
             case REFUNDS -> refunds(f);
@@ -348,6 +352,27 @@ public class ReportService {
                 List.of(new Stat("Nights with a room", rooms.rows().size(), "int"),
                         new Stat("Nights waiting", waiting.rows().size(), "int")),
                 rooms, waiting);
+    }
+
+    private Report duplicates() {
+        List<List<Object>> rows = new ArrayList<>();
+        int group = 0;
+        int people = 0;
+        for (List<DuplicateService.Person> g : duplicateService.groups()) {
+            group++;
+            for (DuplicateService.Person p : g) {
+                people++;
+                rows.add(java.util.Arrays.asList((long) group, p.name(), (long) p.age(), p.church(), p.place(), p.reference(),
+                        label(p.bookingStatus()), p.registeredAt() == null ? null
+                                : p.registeredAt().atOffset(java.time.ZoneOffset.UTC).atZoneSameInstant(zone).toOffsetDateTime()));
+            }
+        }
+        Section s = fixed("Possible duplicates", "Each group may be one person registered more than once. Check the bookings; "
+                + "mark pairs as not a duplicate on the booking page.", List.of(intCol("Group", false), text("Name"),
+                        intCol("Age", false), text("Church"), text("Place"), text("Booking"), text("Booking status"),
+                        datetime("Registered")), rows);
+        return body(List.of("Personal data: share exports only with people who need them."),
+                List.of(new Stat("Groups", group, "int"), new Stat("Participants", people, "int")), s);
     }
 
     // ================================================================ money
