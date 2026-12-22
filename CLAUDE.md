@@ -67,7 +67,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 21. Late payment after close (A9): confirm if available + notify admin; re-reservation all-or-nothing across nights (A9b). PAYMENT_REVIEW reported separately (B3). Payment on a cancelled booking → manual admin review (B4).
 22. Admin login (A10): server-side session cookie (HttpOnly, Secure, SameSite=Strict) + CSRF; BCrypt; 5 failed attempts → 15-min lock, failures recorded as security events; first admin bootstrapped from env vars only if none exists; no admin-user management yet.
 23. Pricing publish-lock is permanent: no unlock; every price mutation after lock → `PRICING_LOCKED`. Inventory stays editable after lock.
-24. `CLOSED_PERMANENTLY` registration is final: no reopen, pause or window change afterwards.
+24. A6 (revised 22 Dec 2026): `CLOSED_PERMANENTLY` can be reopened by an admin (reason, audited); while closed, pause and window changes are refused until reopened.
 25. Event and terms settings stay editable after launch (the pricing lock applies to prices only).
 26. V1 sessions: logout and session expiry are sufficient; disabling an admin takes effect at next login.
 27. Payments: Razorpay **test mode** first (env `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`); live keys later.
@@ -75,6 +75,9 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 29. A11 lookup shows CONFIRMED, PAYMENT_REVIEW ("payment received – under review"), CANCELLED; never unpaid. A13 bounds: age 0–120, name ≤100, church ≤150, place ≤100. A15 hold = 5 min via env. Booking reference format `FC27-XXXXXX`.
 30. Tamil text: drafted by us in `public/i18n/ta.json`, must be reviewed by a native speaker before launch.
 31. Default admin is created only by the env bootstrap (never by a migration). Dev profile URL uses `createDatabaseIfNotExist=true`.
+32. Child = age 12 and under, fixed (not admin-editable); keep the DB constraint. A14: six-column pricing (bed/mat × gross/subsidy/net).
+33. A12: `manual_collection` records money collected outside checkout (booking, amount, date, method/reference, admin); audited; counted in financials; never alters Razorpay rows.
+34. Payment review (D10/B4): resolutions are server-checked; refunds are only recorded (never initiated); accommodation is provided only if every needed night is free (never overbook). ALTERNATIVE_ACCEPTED / BOOKING_REINSTATED wait for R2 edits/cancellations.
 
 ## Pending
-Non-blocking defaults A6, A12, A14, A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.
+Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.

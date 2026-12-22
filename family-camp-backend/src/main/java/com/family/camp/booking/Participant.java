@@ -110,4 +110,10 @@ public class Participant {
 		this.accommodationPreference = accommodationPreference;
 		this.participantStatus = Status.ACTIVE;
 	}
+
+	/** Accommodation removed (e.g. confirmed without accommodation after a late payment). */
+	public void dropAccommodation() {
+		this.accommodationType = null;
+		this.matDormitory = null;
+	}
 }

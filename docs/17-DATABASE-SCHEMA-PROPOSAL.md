@@ -1574,7 +1574,7 @@ Report exports write `audit_log` rows with `action = 'REPORT_EXPORTED'` and the 
 
 | # | Assumption | Proposed |
 |---|---|---|
-| A6 | `CLOSED_PERMANENTLY` | Terminal: cannot be reopened through the UI |
+| A6 | `CLOSED_PERMANENTLY` | Terminal: can be reopened through the UI |
 | A7 | Meaning of "closes 23:59" | **Approved 22 Dec 2026.** Accept submissions up to 23:59:59.999 IST (stored as exclusive instant 16 Jan 00:00 IST). Admin edits the closing minute; stored value = minute + 1 min |
 | A10 | Admin sessions | Server-side session cookie (HttpOnly, Secure, SameSite) + CSRF; Spring Session JDBC tables added in a later migration only if multiple app instances or restart-proof sessions are required. Password reset: admin-initiated reset by another admin; the token table is kept for future self-service |
 | A11 | Lookup statuses shown | `CONFIRMED`, `PAYMENT_REVIEW` ("payment received – under review"), `CANCELLED`; `PENDING_PAYMENT` hidden, because nothing is registered until paid (A8) |

@@ -1,5 +1,7 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -7,13 +9,15 @@ import { RouterLink } from '@angular/router';
 
 import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
-import { BookingDetail, ContactDetails } from '../core/admin.models';
-import { IstPipe, PaisePipe } from '../core/format';
+import { BookingDetail, ContactDetails, ManualCollectionInput, Refund } from '../core/admin.models';
+import { IstPipe, PaisePipe, applyServerErrors } from '../core/format';
+import { ManualCollectionDialogComponent, RefundProcessedDialogComponent } from '../payments/money-dialogs.component';
 import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel } from '../core/labels';
 
 /**
- * docs/03 §8 / docs/06 §4 booking detail. Read-only for now: edits, cancellation and refunds come with their own
- * approved workflows (D9, R2). Contact details stay masked until the admin reveals them (audited).
+ * docs/03 §8 / docs/06 §4 booking detail. Edits and cancellation come with their own approved workflows (D9, R2);
+ * refunds are recorded through payment review, manual collections here (A12). Contact details stay masked until the
+ * admin reveals them (audited).
  */
 @Component({
   selector: 'app-booking-detail',
@@ -40,7 +44,8 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
         <p class="notice">This is an unpaid checkout, not a registration. It is not counted anywhere (A8).</p>
       }
       @for (r of openReviews(); track r.id) {
-        <p class="notice notice--final"><strong>Open payment review:</strong> {{ human(r.reason) }} (raised {{ r.createdAt | ist }})</p>
+        <p class="notice notice--final"><strong>Open payment review:</strong> {{ human(r.reason) }} (raised {{ r.createdAt | ist }}).
+          <a [routerLink]="['/admin/payment-reviews', r.id]">Review it</a></p>
       }
 
       <div class="bd-grid">
@@ -160,6 +165,31 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
         }
       </section>
 
+      <section class="dash-card">
+        <div class="bd-section-head">
+          <h2 class="dash-h">Refunds and manual collections</h2>
+          @if (d.bookingStatus === 'CONFIRMED' || d.bookingStatus === 'PAYMENT_REVIEW') {
+            <button mat-stroked-button type="button" (click)="recordCollection(d.reference)"><mat-icon>add</mat-icon> Record collection</button>
+          }
+        </div>
+        @if (!d.refunds.length && !d.manualCollections.length) { <p class="muted">None recorded.</p> }
+        <ul class="bd-list">
+          @for (m of d.manualCollections; track m.id) {
+            <li><span>Collected {{ m.amountPaise | paise }}, {{ human(m.method) }}@if (m.reference) { <span class="bd-mono"> {{ m.reference }}</span> }</span>
+              <span class="muted">{{ m.receivedAt | ist }}, recorded by {{ m.recordedBy }}</span>
+              @if (m.note) { <span class="bd-reason">{{ m.note }}</span> }</li>
+          }
+          @for (r of d.refunds; track r.id) {
+            <li><span>Refund {{ r.amountPaise | paise }}, {{ human(r.method) }}@if (r.reference) { <span class="bd-mono"> {{ r.reference }}</span> }</span>
+              <span class="chip" [class.chip--ok]="r.status === 'PROCESSED'" [class.chip--wait]="r.status === 'PENDING'">{{ r.status === 'PENDING' ? 'To be made' : human(r.status) }}</span>
+              @if (r.status === 'PENDING') { <button mat-stroked-button type="button" (click)="markProcessed(r)">Mark as made</button> }
+              @else if (r.processedAt) { <span class="muted">{{ r.processedAt | ist }}</span> }
+              <span class="bd-reason">{{ r.reason }}</span></li>
+          }
+        </ul>
+        <p class="muted bd-note">Refunds are made in the Razorpay dashboard or by bank, UPI or cash and recorded here. Razorpay records are never changed.</p>
+      </section>
+
       <div class="bd-grid">
         <section class="dash-card">
           <h2 class="dash-h">Emails</h2>
@@ -191,6 +221,8 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
 export class BookingDetailComponent implements OnInit {
   readonly reference = input.required<string>();
   private readonly api = inject(AdminApiService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snack = inject(MatSnackBar);
 
   readonly b = signal<BookingDetail | null>(null);
   readonly contact = signal<ContactDetails | null>(null);
@@ -199,6 +231,10 @@ export class BookingDetailComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
     this.loading.set(true);
     this.api.getBooking(this.reference()).subscribe({
       next: (d) => {
@@ -221,6 +257,36 @@ export class BookingDetailComponent implements OnInit {
         this.error.set('Contact details could not be shown.');
       },
     });
+  }
+
+  recordCollection(reference: string): void {
+    this.dialog.open(ManualCollectionDialogComponent, { data: reference, width: '560px', maxWidth: '95vw' }).afterClosed()
+      .subscribe((body?: ManualCollectionInput) => {
+        if (body) {
+          this.api.recordManualCollection(reference, body).subscribe({
+            next: () => {
+              this.snack.open('Collection recorded.', 'OK', { duration: 3000 });
+              this.load();
+            },
+            error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
+          });
+        }
+      });
+  }
+
+  markProcessed(r: Refund): void {
+    this.dialog.open(RefundProcessedDialogComponent, { data: r, width: '480px', maxWidth: '95vw' }).afterClosed()
+      .subscribe((body) => {
+        if (body) {
+          this.api.markRefundProcessed(r.id, body).subscribe({
+            next: () => {
+              this.snack.open('Refund marked as made.', 'OK', { duration: 3000 });
+              this.load();
+            },
+            error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
+          });
+        }
+      });
   }
 
   openReviews() {

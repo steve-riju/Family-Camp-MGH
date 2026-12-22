@@ -36,6 +36,8 @@ import com.family.camp.common.exception.BusinessException;
 import com.family.camp.common.exception.ErrorCode;
 import com.family.camp.common.validation.IndianMobile;
 import com.family.camp.config.AppProperties;
+import com.family.camp.payment.AdminPaymentReviewService;
+import com.family.camp.payment.ManualCollectionService;
 
 /**
  * Read side of admin booking management (docs/06 §4). Plain SQL over committed rows; nothing here changes a booking.
@@ -70,8 +72,14 @@ public class AdminBookingService {
     private final AuditService audit;
     private final ZoneId zone;
 
-    public AdminBookingService(JdbcTemplate jdbc, AuditService audit, AppProperties props) {
+    private final AdminPaymentReviewService reviews;
+    private final ManualCollectionService collections;
+
+    public AdminBookingService(JdbcTemplate jdbc, AuditService audit, AppProperties props,
+            AdminPaymentReviewService reviews, ManualCollectionService collections) {
         this.jdbc = jdbc;
+        this.reviews = reviews;
+        this.collections = collections;
         this.audit = audit;
         this.zone = props.businessZone();
     }
@@ -149,7 +157,8 @@ public class AdminBookingService {
                         num(b, "accommodation_subsidy_paise"), num(b, "payable_total_paise")),
                 new Financials(num(fin, "captured_paise"), num(fin, "collected_paise"), num(fin, "refunded_paise"),
                         num(fin, "balance_paise")),
-                participants(id, revision), paymentAttempts(id), reviewCases(id), emails(id), history(id));
+                participants(id, revision), paymentAttempts(id), reviewCases(id), reviews.refunds(id), collections.list(id),
+                emails(id), history(id));
     }
 
     /** Full contact details for one booking; every reveal is audited (docs/06 §4: masked by default). */

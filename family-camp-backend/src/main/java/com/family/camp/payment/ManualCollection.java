@@ -66,4 +66,19 @@ public class ManualCollection {
 	@Column(name = "created_at", insertable = false, updatable = false)
 	private Instant createdAt;
 
+
+	/** A12: money collected outside Razorpay checkout; never touches payment_transaction. */
+	public ManualCollection(Long bookingId, Long bookingModificationId, long amountPaise, Method method,
+			String externalReference, Instant receivedAt, String note, Long recordedBy, String idempotencyKey) {
+		this.bookingId = bookingId;
+		this.bookingModificationId = bookingModificationId;
+		this.amountPaise = amountPaise;
+		this.currency = "INR";
+		this.collectionMethod = method;
+		this.externalReference = externalReference;
+		this.receivedAt = receivedAt;
+		this.note = note;
+		this.recordedBy = recordedBy;
+		this.idempotencyKey = idempotencyKey;
+	}
 }

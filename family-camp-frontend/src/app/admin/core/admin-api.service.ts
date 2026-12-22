@@ -17,6 +17,14 @@ import {
   Floor,
   FloorInput,
   InventorySummary,
+  ManualCollection,
+  ManualCollectionInput,
+  NotificationCounts,
+  NotificationPage,
+  Refund,
+  ResolveReview,
+  ReviewDetail,
+  ReviewPage,
   Pricing,
   PricingDraftUpdate,
   RegistrationWindowUpdate,
@@ -51,6 +59,46 @@ export class AdminApiService {
   exportBookings(filters: BookingFilters, includeContact: boolean): Observable<HttpResponse<Blob>> {
     const params = bookingParams(filters).set('includeContact', includeContact);
     return this.http.get(`${this.base}/bookings/export`, { params, responseType: 'blob', observe: 'response' });
+  }
+
+  // payment reviews, refunds, manual collections
+  getReviews(status: string, reason: string, page: number, size: number): Observable<ReviewPage> {
+    let params = new HttpParams().set('status', status).set('page', page).set('size', size);
+    if (reason) {
+      params = params.set('reason', reason);
+    }
+    return this.unwrap(this.http.get<ApiResponse<ReviewPage>>(`${this.base}/payment-reviews`, { params }));
+  }
+  getReview(id: number): Observable<ReviewDetail> {
+    return this.get<ReviewDetail>(`/payment-reviews/${id}`);
+  }
+  /** Audited (PAYMENT_REVIEW_RESOLVED); a refund is only recorded, never sent to Razorpay. */
+  resolveReview(id: number, body: ResolveReview): Observable<ReviewDetail> {
+    return this.post<ReviewDetail>(`/payment-reviews/${id}/resolve`, body);
+  }
+  markRefundProcessed(id: number, body: { version: number; reference: string | null; processedAt: string; reason: string }): Observable<Refund> {
+    return this.post<Refund>(`/refunds/${id}/mark-processed`, body);
+  }
+  recordManualCollection(reference: string, body: ManualCollectionInput): Observable<ManualCollection> {
+    return this.post<ManualCollection>(`/bookings/${encodeURIComponent(reference)}/manual-collections`, body);
+  }
+
+  // notifications
+  getNotifications(filter: string, page: number, size: number): Observable<NotificationPage> {
+    const params = new HttpParams().set('filter', filter).set('page', page).set('size', size);
+    return this.unwrap(this.http.get<ApiResponse<NotificationPage>>(`${this.base}/notifications`, { params }));
+  }
+  getNotificationCounts(): Observable<NotificationCounts> {
+    return this.get<NotificationCounts>('/notifications/counts');
+  }
+  markNotification(id: number, read: boolean): Observable<NotificationCounts> {
+    return this.post<NotificationCounts>(`/notifications/${id}/${read ? 'read' : 'unread'}`, {});
+  }
+  markAllNotificationsRead(): Observable<{ marked: number }> {
+    return this.post<{ marked: number }>('/notifications/read-all', {});
+  }
+  resolveNotification(id: number, reason: string): Observable<NotificationCounts> {
+    return this.post<NotificationCounts>(`/notifications/${id}/resolve`, { reason });
   }
 
   // settings

@@ -321,6 +321,8 @@ export interface BookingDetail {
     }[];
   }[];
   reviewCases: { id: number; reason: string; status: string; resolution: string | null; resolutionNote: string | null; createdAt: string; resolvedAt: string | null }[];
+  refunds: Refund[];
+  manualCollections: ManualCollection[];
   emails: { template: string; status: string; attempts: number; createdAt: string; sentAt: string | null }[];
   history: { at: string; actor: string; action: string; reason: string | null }[];
 }
@@ -329,4 +331,163 @@ export interface ContactDetails {
   primaryMobile: string;
   additionalMobile: string | null;
   email: string | null;
+}
+
+// payment review queue, refunds, manual collections, notifications
+
+export type ReviewReason =
+  | 'LATE_PAYMENT_NO_INVENTORY'
+  | 'AMOUNT_MISMATCH'
+  | 'CURRENCY_MISMATCH'
+  | 'DUPLICATE_PAYMENT'
+  | 'CANCELLED_BOOKING_PAYMENT'
+  | 'RECONCILIATION_MISMATCH';
+
+export type ReviewResolution =
+  | 'ACCOMMODATION_PROVIDED'
+  | 'CONFIRMED_WITHOUT_ACCOMMODATION'
+  | 'REFUND_RECORDED'
+  | 'NO_ACTION_REQUIRED';
+
+export interface ReviewRow {
+  id: number;
+  reason: ReviewReason;
+  status: 'OPEN' | 'RESOLVED';
+  resolution: string | null;
+  bookingReference: string;
+  bookingStatus: string;
+  leadName: string | null;
+  amountPaise: number;
+  currency: string | null;
+  providerPaymentId: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface ReviewPage {
+  items: ReviewRow[];
+  total: number;
+  page: number;
+  size: number;
+  openCount: number;
+}
+
+export interface Refund {
+  id: number;
+  reviewCaseId: number | null;
+  amountPaise: number;
+  method: string;
+  reference: string | null;
+  status: 'PENDING' | 'PROCESSED' | 'FAILED' | 'CANCELLED';
+  reason: string;
+  processedAt: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface ManualCollection {
+  id: number;
+  amountPaise: number;
+  method: string;
+  reference: string | null;
+  receivedAt: string;
+  note: string | null;
+  recordedBy: string;
+  createdAt: string;
+}
+
+export interface ReviewDetail {
+  id: number;
+  reason: ReviewReason;
+  status: 'OPEN' | 'RESOLVED';
+  resolution: string | null;
+  resolutionNote: string | null;
+  resolvedBy: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  version: number;
+  booking: {
+    reference: string;
+    bookingStatus: string;
+    paymentStatus: string;
+    leadName: string | null;
+    participants: number;
+    payablePaise: number;
+    createdAt: string;
+    confirmedAt: string | null;
+  };
+  payment: {
+    providerPaymentId: string;
+    providerOrderId: string;
+    status: string;
+    amountPaise: number;
+    currency: string;
+    method: string | null;
+    verifiedVia: string | null;
+    applicationResult: string | null;
+    orderAmountPaise: number;
+    orderCurrency: string;
+    capturedAt: string | null;
+  } | null;
+  accommodation: { night: string; accommodationType: string; pool: string; needed: number; available: number; sufficient: boolean }[];
+  accommodationAvailable: boolean;
+  accommodationNetPaise: number;
+  maxRefundPaise: number;
+  allowedResolutions: ReviewResolution[];
+  refunds: Refund[];
+  money: { captured: number; manualCollected: number; refunded: number; balance: number };
+}
+
+export interface RefundInput {
+  amountPaise: number;
+  method: string;
+  reference: string | null;
+  status: 'PENDING' | 'PROCESSED';
+  processedAt: string | null;
+}
+
+export interface ResolveReview {
+  resolution: ReviewResolution;
+  note: string;
+  version: number;
+  refund: RefundInput | null;
+}
+
+export interface ManualCollectionInput {
+  amountPaise: number;
+  method: string;
+  reference: string | null;
+  receivedAt: string;
+  note: string;
+}
+
+export interface AdminNotification {
+  id: number;
+  type: string;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  title: string;
+  message: string;
+  bookingReference: string | null;
+  relatedEntityType: string | null;
+  relatedEntityId: string | null;
+  reviewCaseId: number | null;
+  reviewCaseOpen: boolean;
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  read: boolean;
+  createdAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+}
+
+export interface NotificationPage {
+  items: AdminNotification[];
+  total: number;
+  page: number;
+  size: number;
+  unread: number;
+}
+
+export interface NotificationCounts {
+  unread: number;
+  openReviews: number;
 }

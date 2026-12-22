@@ -61,3 +61,45 @@ export function saveBlob(blob: Blob, contentDisposition: string | null, fallback
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export const REVIEW_REASON_LABEL: Record<string, string> = {
+  LATE_PAYMENT_NO_INVENTORY: 'Late payment, places gone',
+  AMOUNT_MISMATCH: 'Amount does not match',
+  CURRENCY_MISMATCH: 'Currency does not match',
+  DUPLICATE_PAYMENT: 'Duplicate payment',
+  CANCELLED_BOOKING_PAYMENT: 'Payment on a cancelled booking',
+  RECONCILIATION_MISMATCH: 'Reconciliation mismatch',
+};
+
+/** What each resolution does, in the words shown on the resolve form. */
+export const RESOLUTION_LABEL: Record<string, { title: string; help: string }> = {
+  ACCOMMODATION_PROVIDED: {
+    title: 'Provide the accommodation',
+    help: 'Re-reserves every requested night and confirms the booking. Only possible while all those places are free.',
+  },
+  CONFIRMED_WITHOUT_ACCOMMODATION: {
+    title: 'Confirm without accommodation',
+    help: 'Confirms attendance, cancels the stay and records the accommodation amount as a refund due.',
+  },
+  REFUND_RECORDED: {
+    title: 'Record a refund',
+    help: 'Record a refund you make in the Razorpay dashboard or by bank, UPI or cash. Nothing is sent to Razorpay from here.',
+  },
+  NO_ACTION_REQUIRED: {
+    title: 'No action needed',
+    help: 'Close the case with a note. Any money difference stays visible in the booking balance.',
+  },
+};
+
+export function reviewReasonLabel(code: string): string {
+  return REVIEW_REASON_LABEL[code] ?? humanize(code);
+}
+
+export const REFUND_METHODS = ['RAZORPAY_DASHBOARD', 'BANK_TRANSFER', 'UPI', 'CASH', 'OTHER'];
+export const COLLECTION_METHODS = ['CASH', 'UPI', 'BANK_TRANSFER', 'RAZORPAY_PAYMENT_LINK', 'OTHER'];
+
+/** Current IST wall-clock time as "YYYY-MM-DDTHH:mm" for datetime-local inputs, independent of the browser zone. */
+export function nowIstInput(now: Date = new Date()): string {
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  return ist.toISOString().substring(0, 16);
+}

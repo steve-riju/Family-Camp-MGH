@@ -150,4 +150,23 @@ public class Booking {
 	public boolean isPendingPayment() {
 		return bookingStatus == Status.PENDING_PAYMENT;
 	}
+
+	/** Points the booking at a new price revision (the snapshot rows are written separately). */
+	public void applyRevision(int revision, long registrationTotalPaise, long accommodationGrossPaise,
+			long accommodationSubsidyPaise) {
+		this.currentPriceRevision = revision;
+		this.registrationTotalPaise = registrationTotalPaise;
+		this.accommodationGrossPaise = accommodationGrossPaise;
+		this.accommodationSubsidyPaise = accommodationSubsidyPaise;
+		this.payableTotalPaise = registrationTotalPaise + accommodationGrossPaise - accommodationSubsidyPaise;
+	}
+
+	public void cancel(Instant now) {
+		this.bookingStatus = Status.CANCELLED;
+		this.cancelledAt = now;
+	}
+
+	public void markRefunded(boolean full) {
+		this.paymentStatus = full ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED;
+	}
 }

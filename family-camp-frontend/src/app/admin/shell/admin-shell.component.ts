@@ -1,6 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
@@ -10,6 +11,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { map } from 'rxjs';
 
 import { AdminAuthService } from '../core/admin-auth.service';
+import { NotificationCountsService } from '../core/notification-counts.service';
 
 /** Responsive admin layout: side navigation on wide screens, slide-over drawer on phones. */
 @Component({
@@ -24,6 +26,7 @@ import { AdminAuthService } from '../core/admin-auth.service';
     MatListModule,
     MatIconModule,
     MatButtonModule,
+    MatBadgeModule,
   ],
   template: `
     <mat-sidenav-container class="admin-shell">
@@ -34,6 +37,9 @@ import { AdminAuthService } from '../core/admin-auth.service';
             <a mat-list-item [routerLink]="item.path" routerLinkActive="active-link" (click)="closeOnHandset(drawer)">
               <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
               <span matListItemTitle>{{ item.label }}</span>
+              @if (item.path === '/admin/payment-reviews' && counts.counts().openReviews) {
+                <span matListItemMeta class="nav-count" [attr.aria-label]="counts.counts().openReviews + ' open'">{{ counts.counts().openReviews }}</span>
+              }
             </a>
           }
         </mat-nav-list>
@@ -47,6 +53,10 @@ import { AdminAuthService } from '../core/admin-auth.service';
           }
           <span class="admin-shell__title">Admin</span>
           <span class="spacer"></span>
+          <a mat-icon-button routerLink="/admin/notifications" aria-label="Notifications"
+            [matBadge]="counts.counts().unread" [matBadgeHidden]="!counts.counts().unread" matBadgeColor="warn" matBadgeSize="small">
+            <mat-icon>notifications</mat-icon>
+          </a>
           <span class="admin-shell__user">{{ auth.admin()?.displayName }}</span>
           <button mat-icon-button type="button" aria-label="Sign out" (click)="logout()">
             <mat-icon>logout</mat-icon>
@@ -61,6 +71,7 @@ import { AdminAuthService } from '../core/admin-auth.service';
 })
 export class AdminShellComponent {
   readonly auth = inject(AdminAuthService);
+  readonly counts = inject(NotificationCountsService);
   private readonly router = inject(Router);
 
   readonly isHandset = toSignal(
@@ -73,12 +84,18 @@ export class AdminShellComponent {
   readonly nav = [
     { path: '/admin/dashboard', icon: 'space_dashboard', label: 'Dashboard' },
     { path: '/admin/bookings', icon: 'groups', label: 'Bookings' },
+    { path: '/admin/payment-reviews', icon: 'rule', label: 'Payment reviews' },
+    { path: '/admin/notifications', icon: 'notifications', label: 'Notifications' },
     { path: '/admin/settings/event', icon: 'event', label: 'Event settings' },
     { path: '/admin/settings/registration', icon: 'how_to_reg', label: 'Registration' },
     { path: '/admin/pricing', icon: 'payments', label: 'Pricing' },
     { path: '/admin/accommodation', icon: 'apartment', label: 'Buildings & rooms' },
     { path: '/admin/inventory', icon: 'inventory_2', label: 'Inventory' },
   ];
+
+  constructor() {
+    this.counts.start(inject(DestroyRef));
+  }
 
   closeOnHandset(drawer: MatSidenav): void {
     if (this.isHandset()) {

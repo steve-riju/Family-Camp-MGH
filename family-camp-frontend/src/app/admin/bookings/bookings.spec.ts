@@ -80,7 +80,7 @@ describe('BookingDetailComponent', () => {
     confirmedAt: null, cancelledAt: null, version: 1,
     totals: { revision: 1, registration: 30000, accommodationGross: 60000, accommodationSubsidy: 30000, payable: 60000 },
     financials: { captured: 60000, manualCollected: 0, refunded: 0, balance: 0 },
-    participants: [], paymentAttempts: [], reviewCases: [], emails: [], history: [],
+    participants: [], paymentAttempts: [], reviewCases: [], refunds: [], manualCollections: [], emails: [], history: [],
   } as BookingDetail;
 
   it('keeps contact masked until the admin asks, then shows the revealed details', () => {

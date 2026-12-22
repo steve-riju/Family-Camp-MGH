@@ -62,13 +62,13 @@ describe('RegistrationSettingsComponent', () => {
     expect(el.textContent).toContain('Venue issue');
   });
 
-  it('removes every control once closed permanently', () => {
+  it('offers only reopen once closed permanently (A6)', () => {
     const el = setup(settings({ registrationMode: 'CLOSED_PERMANENTLY', registrationState: 'CLOSED_PERMANENTLY' }));
     expect(el.querySelector('[data-testid=pause]')).toBeNull();
-    expect(el.querySelector('[data-testid=reopen]')).toBeNull();
+    expect(el.querySelector('[data-testid=reopen]')).not.toBeNull();
     expect(el.querySelector('[data-testid=close]')).toBeNull();
     expect(fixture.componentInstance.windowForm.disabled).toBeTrue();
-    expect(el.textContent).toContain('cannot be undone');
+    expect(el.textContent).toContain('Reopen it to change the window');
   });
 
   it('sends window changes as IST local times with reason and version', () => {

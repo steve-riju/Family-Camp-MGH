@@ -83,4 +83,12 @@ public class ParticipantAccommodationNight {
 		}
 		this.status = next;
 	}
+
+	/** Payment-review resolution: CONFIRMED when re-reserved, CANCELLED when not provided (docs/17 §3.4). */
+	public void resolveReview(Status next) {
+		if (status != Status.PAYMENT_REVIEW || (next != Status.CONFIRMED && next != Status.CANCELLED)) {
+			throw new IllegalStateException("night " + id + " cannot move from " + status + " to " + next);
+		}
+		this.status = next;
+	}
 }

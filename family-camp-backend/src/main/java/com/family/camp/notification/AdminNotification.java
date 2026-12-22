@@ -92,4 +92,33 @@ public class AdminNotification {
 		this.dedupeKey = dedupeKey;
 		this.status = Status.OPEN;
 	}
+
+	/** Read/unread: OPEN = unread, ACKNOWLEDGED = read, RESOLVED = dealt with. */
+	public void markRead(Long adminId, Instant now) {
+		if (status == Status.OPEN) {
+			this.status = Status.ACKNOWLEDGED;
+			this.acknowledgedBy = adminId;
+			this.acknowledgedAt = now;
+		}
+	}
+
+	public void markUnread() {
+		if (status == Status.ACKNOWLEDGED) {
+			this.status = Status.OPEN;
+			this.acknowledgedBy = null;
+			this.acknowledgedAt = null;
+		}
+	}
+
+	public void resolve(Long adminId, Instant now) {
+		if (status == Status.RESOLVED) {
+			return;
+		}
+		if (acknowledgedBy == null) {
+			this.acknowledgedBy = adminId;
+			this.acknowledgedAt = now;
+		}
+		this.status = Status.RESOLVED;
+		this.resolvedAt = now;
+	}
 }

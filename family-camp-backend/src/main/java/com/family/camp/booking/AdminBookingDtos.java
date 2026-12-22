@@ -55,6 +55,8 @@ public final class AdminBookingDtos {
             List<ParticipantDetail> participants,
             List<PaymentAttempt> paymentAttempts,
             List<ReviewCase> reviewCases,
+            List<com.family.camp.payment.AdminPaymentReviewDtos.Refund> refunds,
+            List<com.family.camp.payment.AdminPaymentReviewDtos.ManualCollectionView> manualCollections,
             List<EmailStatus> emails,
             List<HistoryEntry> history) {
     }

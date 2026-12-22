@@ -77,4 +77,15 @@ public class BookingPriceSnapshot {
 		s.payableTotalPaise = registrationTotalPaise + accommodationGrossPaise - accommodationSubsidyPaise;
 		return s;
 	}
+
+	/** Revision n > 1 after an admin change (D9) or a payment-review resolution; the original is never rewritten. */
+	public static BookingPriceSnapshot revision(Long bookingId, int revisionNo, Long pricingVersionId,
+			long registrationTotalPaise, long accommodationGrossPaise, long accommodationSubsidyPaise, Long adminId) {
+		BookingPriceSnapshot s = original(bookingId, pricingVersionId, registrationTotalPaise, accommodationGrossPaise,
+				accommodationSubsidyPaise);
+		s.revisionNo = revisionNo;
+		s.reasonCode = Reason.ADMIN_MODIFICATION;
+		s.createdByAdminId = adminId;
+		return s;
+	}
 }

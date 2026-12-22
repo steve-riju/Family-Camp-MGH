@@ -85,4 +85,24 @@ public class BookingModification {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+
+	public BookingModification(Long bookingId, Type type, String reason, int previousRevisionNo, Integer newRevisionNo,
+			long previousPayablePaise, long revisedPayablePaise, SettlementStatus settlementStatus, Long modifiedBy) {
+		this.bookingId = bookingId;
+		this.modificationType = type;
+		this.reason = reason;
+		this.previousRevisionNo = previousRevisionNo;
+		this.newRevisionNo = newRevisionNo;
+		this.previousPayablePaise = previousPayablePaise;
+		this.revisedPayablePaise = revisedPayablePaise;
+		this.settlementStatus = settlementStatus;
+		this.modifiedBy = modifiedBy;
+	}
+
+	public void settle(Long adminId, Instant now, String note) {
+		this.settlementStatus = SettlementStatus.SETTLED;
+		this.settledBy = adminId;
+		this.settledAt = now;
+		this.settlementNote = note;
+	}
 }

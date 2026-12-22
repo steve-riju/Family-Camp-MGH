@@ -198,7 +198,7 @@ class AdminSettingsAndPricingTest {
     }
 
     @Test
-    void permanentCloseRequiresConfirmationAndIsFinal() throws Exception {
+    void permanentCloseRequiresConfirmationAndOnlyReopenLeavesIt() throws Exception {
         send(post("/api/v1/admin/settings/camp/registration/close-permanently"),
                 "{\"reason\":\"Camp full\",\"confirm\":false,\"version\":" + settingsVersion() + "}")
             .andExpect(status().isBadRequest())
@@ -210,11 +210,9 @@ class AdminSettingsAndPricingTest {
             .andExpect(jsonPath("$.data.registrationState").value("CLOSED_PERMANENTLY"));
 
         int v = settingsVersion();
-        for (String path : new String[] { "registration/reopen", "registration/pause" }) {
-            send(post("/api/v1/admin/settings/camp/" + path), "{\"reason\":\"try\",\"version\":" + v + "}")
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("REGISTRATION_PERMANENTLY_CLOSED"));
-        }
+        send(post("/api/v1/admin/settings/camp/registration/pause"), "{\"reason\":\"try\",\"version\":" + v + "}")
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("REGISTRATION_PERMANENTLY_CLOSED"));
         send(post("/api/v1/admin/settings/camp/registration/close-permanently"), "{\"reason\":\"again\",\"confirm\":true,\"version\":" + v + "}")
             .andExpect(jsonPath("$.error.code").value("REGISTRATION_PERMANENTLY_CLOSED"));
         send(put("/api/v1/admin/settings/camp/registration-window"),
@@ -224,6 +222,14 @@ class AdminSettingsAndPricingTest {
 
         em.clear();
         assertThat(settingsRepository.getSingleton().getRegistrationMode()).isEqualTo(CampSettings.RegistrationMode.CLOSED_PERMANENTLY);
+
+        // A6 (approved): an admin may reopen through the UI, with a reason, audited.
+        send(post("/api/v1/admin/settings/camp/registration/reopen"), "{\"reason\":\"Places added\",\"version\":" + v + "}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.registrationMode").value("SCHEDULED"));
+        send(post("/api/v1/admin/settings/camp/registration/reopen"), "{\"reason\":\"again\",\"version\":" + settingsVersion() + "}")
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("INVALID_STATE_TRANSITION"));
     }
 
     // ---------------------------------------------------------------- pricing

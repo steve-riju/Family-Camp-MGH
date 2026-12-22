@@ -85,4 +85,40 @@ public class RefundRecord {
 	@Column(name = "version", nullable = false)
 	private int version;
 
+
+	/** Recorded by an admin; the refund itself is executed outside the app (Razorpay dashboard, bank, UPI, cash). */
+	public RefundRecord(Long bookingId, Long paymentTransactionId, Long bookingModificationId, Long paymentReviewCaseId,
+			long amountPaise, Method method, String externalReference, Status status, String reason, Instant processedAt,
+			Long recordedBy) {
+		if (status != Status.PENDING && status != Status.PROCESSED) {
+			throw new IllegalArgumentException("a new refund record is PENDING or PROCESSED");
+		}
+		this.bookingId = bookingId;
+		this.paymentTransactionId = paymentTransactionId;
+		this.bookingModificationId = bookingModificationId;
+		this.paymentReviewCaseId = paymentReviewCaseId;
+		this.amountPaise = amountPaise;
+		this.currency = "INR";
+		this.refundMethod = method;
+		this.externalReference = externalReference;
+		this.status = status;
+		this.reason = reason;
+		this.processedAt = status == Status.PROCESSED ? processedAt : null;
+		this.recordedBy = recordedBy;
+	}
+
+	public boolean isPending() {
+		return status == Status.PENDING;
+	}
+
+	public void markProcessed(String externalReference, Instant processedAt) {
+		if (status != Status.PENDING) {
+			throw new IllegalStateException("refund " + id + " is " + status);
+		}
+		this.status = Status.PROCESSED;
+		this.processedAt = processedAt;
+		if (externalReference != null) {
+			this.externalReference = externalReference;
+		}
+	}
 }

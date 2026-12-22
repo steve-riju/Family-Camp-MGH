@@ -81,4 +81,19 @@ public class PaymentReviewCase {
 		this.reason = reason;
 		this.status = Status.OPEN;
 	}
+
+	public boolean isOpen() {
+		return status == Status.OPEN;
+	}
+
+	public void resolve(Resolution resolution, String note, Long adminId, Instant now) {
+		if (status != Status.OPEN) {
+			throw new IllegalStateException("review case " + id + " is already resolved");
+		}
+		this.status = Status.RESOLVED;
+		this.resolution = resolution;
+		this.resolutionNote = note;
+		this.resolvedBy = adminId;
+		this.resolvedAt = now;
+	}
 }

@@ -21,7 +21,7 @@ public enum ErrorCode {
     INVENTORY_UNAVAILABLE(HttpStatus.CONFLICT, "The requested accommodation is not available."),
     HOLD_EXPIRED(HttpStatus.CONFLICT, "The accommodation hold has expired."),
     PRICING_LOCKED(HttpStatus.CONFLICT, "Pricing is locked and cannot be changed."),
-    REGISTRATION_PERMANENTLY_CLOSED(HttpStatus.CONFLICT, "Registration has been closed permanently and cannot be changed."),
+    REGISTRATION_PERMANENTLY_CLOSED(HttpStatus.CONFLICT, "Registration is closed permanently. Reopen it before making this change."),
     INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "This action is not allowed in the current state."),
     ROOM_HAS_ALLOCATIONS(HttpStatus.CONFLICT, "This change is not allowed while the room has active allocations."),
     INVENTORY_BELOW_COMMITMENTS(HttpStatus.CONFLICT, "This change would reduce inventory below held, paid or allocated places."),

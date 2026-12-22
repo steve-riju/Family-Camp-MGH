@@ -17,6 +17,11 @@ public final class AuditAction {
     public static final String ROOM_UPDATED = "ROOM_UPDATED";
     public static final String CONTACT_REVEALED = "CONTACT_REVEALED";
     public static final String REPORT_EXPORTED = "REPORT_EXPORTED";
+    public static final String PAYMENT_REVIEW_RESOLVED = "PAYMENT_REVIEW_RESOLVED";
+    public static final String REFUND_RECORDED = "REFUND_RECORDED";
+    public static final String REFUND_PROCESSED = "REFUND_PROCESSED";
+    public static final String MANUAL_COLLECTION_RECORDED = "MANUAL_COLLECTION_RECORDED";
+    public static final String NOTIFICATION_RESOLVED = "NOTIFICATION_RESOLVED";
 
     private AuditAction() {
     }

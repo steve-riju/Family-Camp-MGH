@@ -31,6 +31,21 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./bookings/booking-detail.component').then((m) => m.BookingDetailComponent),
       },
       {
+        path: 'payment-reviews',
+        title: 'Payment reviews',
+        loadComponent: () => import('./payments/review-queue.component').then((m) => m.ReviewQueueComponent),
+      },
+      {
+        path: 'payment-reviews/:id',
+        title: 'Payment review',
+        loadComponent: () => import('./payments/review-detail.component').then((m) => m.ReviewDetailComponent),
+      },
+      {
+        path: 'notifications',
+        title: 'Notifications',
+        loadComponent: () => import('./notifications/notifications.component').then((m) => m.NotificationsComponent),
+      },
+      {
         path: 'settings/event',
         title: 'Event settings',
         loadComponent: () => import('./settings/event-settings.component').then((m) => m.EventSettingsComponent),

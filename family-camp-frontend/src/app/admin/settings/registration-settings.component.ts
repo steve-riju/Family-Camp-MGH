@@ -67,14 +67,14 @@ const STATE_LABELS: Record<RegistrationState, string> = {
             <div><dt>Pricing</dt><dd>{{ s.pricingLocked ? 'Locked' : 'Not locked (required to open)' }}</dd></div>
           </dl>
           @if (closedPermanently()) {
-            <p class="notice notice--final">Registration is closed permanently. This cannot be undone.</p>
+            <p class="notice notice--final">Registration is closed permanently. Reopen it to change the window or take bookings again.</p>
           }
         </mat-card-content>
         <mat-card-actions class="action-row">
           @if (s.registrationMode === 'SCHEDULED') {
             <button mat-stroked-button type="button" (click)="pause()" [disabled]="busy()" data-testid="pause">Pause</button>
           }
-          @if (s.registrationMode === 'PAUSED') {
+          @if (s.registrationMode === 'PAUSED' || closedPermanently()) {
             <button mat-flat-button color="primary" type="button" (click)="reopen()" [disabled]="busy()" data-testid="reopen">
               Reopen
             </button>
@@ -191,7 +191,9 @@ export class RegistrationSettingsComponent implements OnInit {
   reopen(): void {
     this.ask({
       title: 'Reopen registration',
-      message: 'Registration will be open again whenever the window and pricing allow.',
+      message: this.closedPermanently()
+        ? 'Registration was closed permanently. Reopening makes it open again whenever the window and pricing allow.'
+        : 'Registration will be open again whenever the window and pricing allow.',
       confirmLabel: 'Reopen',
       requireReason: true,
     }, (reason, version) => this.api.reopenRegistration(reason, version), 'Registration reopened.');
@@ -200,10 +202,10 @@ export class RegistrationSettingsComponent implements OnInit {
   closePermanently(): void {
     this.ask({
       title: 'Close registration permanently',
-      message: 'This is final. Registration can never be reopened, paused or extended afterwards.',
+      message: 'Registration stops now. The window cannot be changed or paused until an admin reopens it.',
       confirmLabel: 'Close permanently',
       requireReason: true,
-      acknowledgement: 'I understand this cannot be undone.',
+      acknowledgement: 'I understand new registrations stop immediately.',
       destructive: true,
     }, (reason, version) => this.api.closeRegistrationPermanently(reason, version), 'Registration closed permanently.');
   }

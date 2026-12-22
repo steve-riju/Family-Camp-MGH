@@ -25,8 +25,8 @@ import com.family.camp.settings.AdminSettingsDtos.UpdateRegistrationWindowReques
 
 /**
  * Event and registration settings (D1). Every change locks the singleton row, checks the client's
- * version (no lost updates), and writes an audit entry with before/after values. CLOSED_PERMANENTLY
- * is terminal: no window or mode change is accepted afterwards.
+ * version (no lost updates), and writes an audit entry with before/after values. While CLOSED_PERMANENTLY
+ * only reopen is accepted (A6, approved 22 Dec 2026); window and pause changes need a reopen first.
  */
 @Service
 public class CampSettingsService {
@@ -129,10 +129,17 @@ public class CampSettingsService {
                 req.reason());
     }
 
+    /** Reopens a paused or permanently closed registration (A6, approved 22 Dec 2026: reopen through the UI). */
     @Transactional
     public CampSettingsView reopen(RegistrationModeRequest req) {
-        return transition(req.version(), CampSettings.RegistrationMode.PAUSED, CampSettings.RegistrationMode.SCHEDULED,
-                req.reason());
+        Long adminId = CurrentAdmin.require().id();
+        CampSettings s = lockAndCheckVersion(req.version());
+        if (s.getRegistrationMode() == CampSettings.RegistrationMode.SCHEDULED) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "Registration is already scheduled.");
+        }
+        Map<String, Object> before = s.auditSnapshot();
+        s.changeMode(CampSettings.RegistrationMode.SCHEDULED, req.reason().trim(), adminId);
+        return saveAndAudit(s, AuditAction.REGISTRATION_MODE_CHANGED, req.reason().trim(), before);
     }
 
     @Transactional
