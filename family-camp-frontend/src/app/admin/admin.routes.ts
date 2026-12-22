@@ -14,7 +14,12 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [adminAuthGuard],
     loadComponent: () => import('./shell/admin-shell.component').then((m) => m.AdminShellComponent),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'settings/registration' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        title: 'Dashboard',
+        loadComponent: () => import('./dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
       {
         path: 'settings/event',
         title: 'Event settings',

@@ -163,3 +163,67 @@ export interface InventorySummary {
   nights: { nightDate: string; pools: PoolSummary[] }[];
   consistent: boolean;
 }
+
+/** GET /admin/dashboard/summary. Registrations follow A8 (unpaid checkouts are never counted). Money in paise. */
+export interface DashboardSummary {
+  generatedAt: string;
+  registrations: {
+    registrations: number;
+    confirmedBookings: number;
+    paymentReviewBookings: number;
+    cancelledBookings: number;
+    participants: number;
+    adults: number;
+    children: number;
+    unpaidCheckouts: number;
+  };
+  attendance: { date: string; confirmed: number; adults: number; children: number; underReview: number }[];
+  accommodation: DashboardPoolNight[];
+  money: {
+    registrationFees: number;
+    accommodationGross: number;
+    accommodationSubsidy: number;
+    payable: number;
+    verifiedCollections: number;
+    manualCollections: number;
+    refundsProcessed: number;
+    refundsPending: number;
+    netCollections: number;
+  };
+  payments: { capturedCount: number; failedCount: number; inProgressCount: number };
+  exceptions: {
+    openPaymentReviews: number;
+    openNotifications: number;
+    criticalNotifications: number;
+    staleUnpaidCheckouts: number;
+    webhookFailures: number;
+    emailFailures: number;
+    emailsQueued: number;
+    inventoryDiscrepancies: number;
+    integrityIssues: number;
+    refundsPending: number;
+  };
+  recentNotifications: {
+    id: number;
+    type: string;
+    severity: 'INFO' | 'WARNING' | 'CRITICAL';
+    title: string;
+    status: string;
+    bookingReference: string | null;
+    createdAt: string;
+  }[];
+}
+
+export interface DashboardPoolNight {
+  night: string;
+  type: 'BED' | 'MAT';
+  pool: 'FAMILY' | 'MALE' | 'FEMALE';
+  total: number;
+  held: number;
+  paidUnallocated: number;
+  allocated: number;
+  available: number;
+  requestedConfirmed: number;
+  requestedUnderReview: number;
+  consistent: boolean;
+}

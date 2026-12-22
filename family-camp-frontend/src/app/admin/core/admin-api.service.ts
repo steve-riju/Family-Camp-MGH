@@ -8,6 +8,7 @@ import {
   Building,
   BuildingInput,
   CampSettings,
+  DashboardSummary,
   EventSettingsUpdate,
   Floor,
   FloorInput,
@@ -24,6 +25,11 @@ import {
 export class AdminApiService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/admin`;
+
+  // dashboard
+  getDashboardSummary(): Observable<DashboardSummary> {
+    return this.get<DashboardSummary>('/dashboard/summary');
+  }
 
   // settings
   getSettings(): Observable<CampSettings> {
