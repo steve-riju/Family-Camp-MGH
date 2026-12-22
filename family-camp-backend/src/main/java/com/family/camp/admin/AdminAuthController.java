@@ -79,6 +79,11 @@ public class AdminAuthController {
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(principal, null, ADMIN_AUTHORITIES);
         request.getSession(true);
         sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
+        // The strategy rotated the CSRF token (old cookie deleted, new one deferred). Render the new one now so
+        // the login response carries a fresh XSRF-TOKEN cookie for the very next state-changing request.
+        if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken rotated) {
+            rotated.getToken();
+        }
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);

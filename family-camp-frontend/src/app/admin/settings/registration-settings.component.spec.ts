@@ -10,7 +10,8 @@ function settings(overrides: Partial<CampSettings> = {}): CampSettings {
   return {
     eventName: 'Family Camp 2027',
     registrationOpensAt: '2026-12-26T00:00:00+05:30',
-    registrationClosesAt: '2027-01-16T00:00:00+05:30',
+    registrationClosesAt: '2027-01-15T23:59:00+05:30',
+    registrationClosesAtExclusive: '2027-01-16T00:00:00+05:30',
     registrationMode: 'SCHEDULED',
     modeReason: null,
     registrationState: 'PRICING_NOT_LOCKED',
@@ -48,7 +49,7 @@ describe('RegistrationSettingsComponent', () => {
     const el = setup(settings());
     expect(el.querySelector('[data-testid=state]')?.textContent).toContain('Cannot open: pricing not locked');
     expect(el.textContent).toContain('26 Dec 2026, 00:00 IST');
-    expect(el.textContent).toContain('16 Jan 2027, 00:00 IST');
+    expect(el.textContent).toContain('15 Jan 2027, 23:59 IST');
     expect(el.querySelector('[data-testid=pause]')).not.toBeNull();
     expect(el.querySelector('[data-testid=reopen]')).toBeNull();
     expect(el.querySelector('[data-testid=close]')).not.toBeNull();
@@ -72,14 +73,14 @@ describe('RegistrationSettingsComponent', () => {
 
   it('sends window changes as IST local times with reason and version', () => {
     setup(settings());
-    api.updateRegistrationWindow.and.returnValue(of(settings({ registrationClosesAt: '2027-01-14T18:00:00+05:30', version: 4 })));
+    api.updateRegistrationWindow.and.returnValue(of(settings({ registrationClosesAt: '2027-01-14T17:59:00+05:30', version: 4 })));
     const form = fixture.componentInstance.windowForm;
-    form.patchValue({ closesAt: '2027-01-14T18:00', reason: ' Close early ' });
+    form.patchValue({ closesAt: '2027-01-14T17:59', reason: ' Close early ' });
     form.markAsDirty();
     fixture.componentInstance.saveWindow();
     expect(api.updateRegistrationWindow).toHaveBeenCalledWith({
       opensAt: '2026-12-26T00:00:00',
-      closesAt: '2027-01-14T18:00:00',
+      closesAt: '2027-01-14T17:59:00',
       reason: 'Close early',
       version: 3,
     });

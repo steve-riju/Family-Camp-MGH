@@ -24,7 +24,7 @@ const STATE_LABELS: Record<RegistrationState, string> = {
   PRICING_NOT_LOCKED: 'Cannot open: pricing not locked',
 };
 
-/** D1 registration window and controls. All times are IST; the closing time is exclusive. */
+/** D1 registration window and controls. All times are IST; the closing minute is included (A7). */
 @Component({
   selector: 'app-registration-settings',
   standalone: true,
@@ -59,7 +59,7 @@ const STATE_LABELS: Record<RegistrationState, string> = {
           </p>
           <dl class="facts">
             <div><dt>Opens</dt><dd>{{ s.registrationOpensAt | ist }}</dd></div>
-            <div><dt>Closes (exclusive)</dt><dd>{{ s.registrationClosesAt | ist }}</dd></div>
+            <div><dt>Closes</dt><dd>{{ s.registrationClosesAt | ist }} <span class="muted">(accepted until the end of this minute)</span></dd></div>
             <div><dt>Mode</dt><dd>{{ s.registrationMode }}</dd></div>
             @if (s.modeReason) {
               <div><dt>Mode reason</dt><dd>{{ s.modeReason }}</dd></div>
@@ -90,7 +90,7 @@ const STATE_LABELS: Record<RegistrationState, string> = {
       <mat-card class="section-card">
         <mat-card-header>
           <mat-card-title>Registration window (IST)</mat-card-title>
-          <mat-card-subtitle>Extend or reduce the window. Registration is open from the opening time until just before the closing time.</mat-card-subtitle>
+          <mat-card-subtitle>Extend or reduce the window. Registrations are accepted from the opening time until the end of the closing minute (e.g. 23:59 accepts up to 23:59:59).</mat-card-subtitle>
         </mat-card-header>
         <form [formGroup]="windowForm" (ngSubmit)="saveWindow()">
           <mat-card-content class="form-grid">
@@ -99,7 +99,7 @@ const STATE_LABELS: Record<RegistrationState, string> = {
               <input matInput type="datetime-local" formControlName="opensAt" />
             </mat-form-field>
             <mat-form-field appearance="outline">
-              <mat-label>Closes at (IST, exclusive)</mat-label>
+              <mat-label>Closes at (IST)</mat-label>
               <input matInput type="datetime-local" formControlName="closesAt" />
               @if (err('closesAt')) {
                 <mat-error>{{ err('closesAt') }}</mat-error>

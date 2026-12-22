@@ -19,8 +19,10 @@ export interface CampSettings {
   eventName: string;
   /** ISO offset date-time in IST, e.g. 2026-12-26T00:00:00+05:30 */
   registrationOpensAt: string;
-  /** Exclusive: registration is open strictly before this time. */
+  /** Closing minute (A7): submissions accepted until the end of this minute, IST. */
   registrationClosesAt: string;
+  /** Stored exclusive instant (closing minute + 1 minute). */
+  registrationClosesAtExclusive: string;
   registrationMode: RegistrationMode;
   modeReason: string | null;
   registrationState: RegistrationState;
@@ -45,7 +47,7 @@ export interface EventSettingsUpdate {
 }
 
 export interface RegistrationWindowUpdate {
-  /** IST local date-time, yyyy-MM-ddTHH:mm:ss */
+  /** IST local date-time, yyyy-MM-ddTHH:mm:ss. closesAt is the closing minute (accepted through HH:mm:59). */
   opensAt: string;
   closesAt: string;
   reason: string;

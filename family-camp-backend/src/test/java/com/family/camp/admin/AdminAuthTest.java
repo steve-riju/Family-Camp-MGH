@@ -89,6 +89,25 @@ class AdminAuthTest {
     }
 
     @Test
+    void loginRotatesCsrfTokenAndIssuesTheNewCookieForTheNextRequest() throws Exception {
+        admins.createAdmin("rotate_admin");
+        Cookie first = mvc.perform(get("/api/v1/admin/auth/csrf")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        MvcResult login = mvc.perform(post("/api/v1/admin/auth/login").cookie(first).header("X-XSRF-TOKEN", first.getValue())
+                .contentType(MediaType.APPLICATION_JSON).content(loginJson("rotate_admin", AdminTestSupport.PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn();
+        Cookie rotated = java.util.Arrays.stream(login.getResponse().getCookies())
+            .filter(c -> c.getName().equals("XSRF-TOKEN") && !c.getValue().isEmpty())
+            .reduce((a, b) -> b).orElseThrow(() -> new AssertionError("login must issue a fresh XSRF-TOKEN cookie"));
+        assertThat(rotated.getValue()).isNotEqualTo(first.getValue());
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+
+        // the browser now sends the rotated cookie and echoes it in the header
+        mvc.perform(post("/api/v1/admin/auth/logout").session(session).cookie(rotated).header("X-XSRF-TOKEN", rotated.getValue()))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void mismatchedCsrfHeaderIsRejected() throws Exception {
         admins.createAdmin("mismatch_admin");
         mvc.perform(post("/api/v1/admin/auth/login").cookie(new Cookie("XSRF-TOKEN", "aaa")).header("X-XSRF-TOKEN", "bbb")

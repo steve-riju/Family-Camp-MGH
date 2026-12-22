@@ -22,7 +22,7 @@ The website must display the event name, 15–17 January 2027 dates, registratio
 The public journey must be available in English and Tamil. Language choice must persist through registration, review, payment result and email preference. All validation messages, status labels, system emails and receipt labels must have approved translations before launch.
 
 ### FR-PUB-03 — Registration availability
-The backend must enforce the configured opening and closing timestamps in Asia/Kolkata. The closing time on 15 January 2027 remains pending organiser approval. Hiding the Register button is not sufficient; the create-booking API must reject requests outside the registration window. Booking lookup remains available after registration closes.
+The backend must enforce the configured opening and closing timestamps in Asia/Kolkata. The default closing time is 15 January 2027 23:59 IST (submissions accepted until 23:59:59 IST); it is admin-configurable and must not be hardcoded. Hiding the Register button is not sufficient; the create-booking API must reject requests outside the registration window. Booking lookup remains available after registration closes.
 
 ### FR-PUB-04 — Booking contact
 Collect a required primary mobile number and its confirmation entry. Normalise both before comparison and reject a mismatch. Explain that no OTP is sent and matching entries do not verify ownership. Email and additional mobile are optional and must be format-validated when supplied. Do not imply that an unverified number belongs to the submitter.

@@ -12,7 +12,7 @@
 ## 1. Registration window and attendance
 
 - Registration opens 26 December 2026. The exact opening timestamp should be configured in IST; midnight is a proposed default unless organiser specifies otherwise.
-- Registration closes on 15 January 2027. Exact closing time is not yet approved. Do not hardcode 23:59 until confirmed.
+- Registration closes on 15 January 2027 at 23:59 IST by default (confirmed 22 Dec 2026; accepted until 23:59:59 IST). The closing date/time is admin-configurable configuration; never hardcode it in application logic.
 - The backend must reject new bookings outside the configured window, regardless of frontend state.
 - Camp attendance dates are 15, 16 and 17 January 2027. Each participant selects actual attendance dates individually.
 - Registration fee is fixed per participant and does not change based on attendance duration or number of selected days.

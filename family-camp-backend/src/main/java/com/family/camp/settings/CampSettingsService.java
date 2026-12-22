@@ -32,6 +32,7 @@ import com.family.camp.settings.AdminSettingsDtos.UpdateRegistrationWindowReques
 public class CampSettingsService {
 
     private static final String ENTITY = "camp_settings";
+    private static final java.time.Duration CLOSING_MINUTE = java.time.Duration.ofMinutes(1);
 
     private final CampSettingsRepository settingsRepository;
     private final CampDateRepository campDateRepository;
@@ -81,10 +82,10 @@ public class CampSettingsService {
         CampSettings s = lockAndCheckVersion(req.version());
         rejectIfPermanentlyClosed(s);
         Instant opensAt = req.opensAt().atZone(businessZone).toInstant();
-        Instant closesAt = req.closesAt().atZone(businessZone).toInstant();
+        Instant closesAt = closingMinuteToExclusive(req.closesAt());
         if (!closesAt.isAfter(opensAt)) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, null,
-                    Map.of("closesAt", "must be after the opening time"));
+                    Map.of("closesAt", "must not be before the opening time"));
         }
         Map<String, Object> before = s.auditSnapshot();
         s.changeWindow(opensAt, closesAt, adminId);
@@ -153,6 +154,7 @@ public class CampSettingsService {
         return new CampSettingsView(
                 s.getEventName(),
                 toZoned(s.getRegistrationOpensAt()),
+                toZoned(s.getRegistrationClosesAt().minus(CLOSING_MINUTE)),
                 toZoned(s.getRegistrationClosesAt()),
                 s.getRegistrationMode(),
                 s.getModeReason(),
@@ -168,6 +170,12 @@ public class CampSettingsService {
                 toZoned(s.getUpdatedAt()),
                 s.getUpdatedBy(),
                 s.getVersion());
+    }
+
+    /** A7: "closes at HH:mm" accepts submissions through HH:mm:59.999, stored as the exclusive next minute. */
+    Instant closingMinuteToExclusive(java.time.LocalDateTime closingMinute) {
+        return closingMinute.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plus(CLOSING_MINUTE)
+                .atZone(businessZone).toInstant();
     }
 
     private OffsetDateTime toZoned(Instant instant) {

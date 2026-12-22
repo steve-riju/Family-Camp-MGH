@@ -21,8 +21,10 @@ public final class AdminSettingsDtos {
     public record CampSettingsView(
             String eventName,
             OffsetDateTime registrationOpensAt,
-            /** Exclusive: registration is open strictly before this instant. */
+            /** Closing minute as the admin sees it (A7): submissions accepted until HH:mm:59.999 IST. */
             OffsetDateTime registrationClosesAt,
+            /** Stored exclusive instant = closing minute + 1 minute (registration open strictly before it). */
+            OffsetDateTime registrationClosesAtExclusive,
             CampSettings.RegistrationMode registrationMode,
             String modeReason,
             RegistrationState registrationState,
@@ -46,7 +48,10 @@ public final class AdminSettingsDtos {
             @NotNull Integer version) {
     }
 
-    /** Local date-times are interpreted in the business zone (IST). closesAt is exclusive. */
+    /**
+     * Local date-times in the business zone (IST). closesAt is the closing minute (A7): e.g. 2027-01-15T23:59
+     * accepts submissions up to 23:59:59.999 and is stored as the exclusive instant 16 Jan 00:00 IST.
+     */
     public record UpdateRegistrationWindowRequest(
             @NotNull LocalDateTime opensAt,
             @NotNull LocalDateTime closesAt,

@@ -47,6 +47,7 @@ class AdminSettingsAndPricingTest {
     @Autowired PricingVersionRepository pricingRepository;
     @Autowired AuditLogRepository auditLogs;
     @Autowired EntityManager em;
+    @Autowired CampSettingsService settingsService;
 
     AdminUser admin;
 
@@ -92,13 +93,29 @@ class AdminSettingsAndPricingTest {
         mvc.perform(get("/api/v1/admin/settings/camp").with(as(admin)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.registrationOpensAt").value("2026-12-26T00:00:00+05:30"))
-            .andExpect(jsonPath("$.data.registrationClosesAt").value("2027-01-16T00:00:00+05:30"))
+            .andExpect(jsonPath("$.data.registrationClosesAt").value("2027-01-15T23:59:00+05:30"))
+            .andExpect(jsonPath("$.data.registrationClosesAtExclusive").value("2027-01-16T00:00:00+05:30"))
             .andExpect(jsonPath("$.data.registrationMode").value("SCHEDULED"))
             .andExpect(jsonPath("$.data.pricingLocked").value(false))
             .andExpect(jsonPath("$.data.campDates.length()").value(3))
             .andExpect(jsonPath("$.data.accommodationNights[0]").value("2027-01-15"))
             .andExpect(jsonPath("$.data.accommodationNights[1]").value("2027-01-16"))
             .andExpect(jsonPath("$.data.businessZone").value("Asia/Kolkata"));
+    }
+
+    @Test
+    void closingMinuteMeansAcceptedThroughTheEndOfThatMinute() {
+        // A7: "closes 15 Jan 2027 23:59 IST" -> accepted up to 23:59:59.999, stored as exclusive 16 Jan 00:00 IST
+        assertThat(settingsService.closingMinuteToExclusive(java.time.LocalDateTime.parse("2027-01-15T23:59")))
+            .isEqualTo(Instant.parse("2027-01-15T18:30:00Z"));
+        assertThat(settingsService.closingMinuteToExclusive(java.time.LocalDateTime.parse("2027-01-15T23:59:42")))
+            .isEqualTo(Instant.parse("2027-01-15T18:30:00Z"));
+        Instant exclusive = Instant.parse("2027-01-15T18:30:00Z");
+        Instant opens = Instant.parse("2026-12-25T18:30:00Z");
+        assertThat(RegistrationState.evaluate(CampSettings.RegistrationMode.SCHEDULED, opens, exclusive, true,
+                Instant.parse("2027-01-15T18:29:59.999Z"))).isEqualTo(RegistrationState.OPEN);
+        assertThat(RegistrationState.evaluate(CampSettings.RegistrationMode.SCHEDULED, opens, exclusive, true,
+                exclusive)).isEqualTo(RegistrationState.CLOSED);
     }
 
     @Test
@@ -136,14 +153,15 @@ class AdminSettingsAndPricingTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.fieldErrors.reason").exists());
         send(put("/api/v1/admin/settings/camp/registration-window"),
-                "{\"opensAt\":\"2026-12-26T00:00:00\",\"closesAt\":\"2026-12-26T00:00:00\",\"reason\":\"r\",\"version\":" + v + "}")
+                "{\"opensAt\":\"2026-12-26T00:00:00\",\"closesAt\":\"2026-12-25T23:59:00\",\"reason\":\"r\",\"version\":" + v + "}")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.fieldErrors.closesAt").exists());
 
         send(put("/api/v1/admin/settings/camp/registration-window"),
-                "{\"opensAt\":\"2026-12-26T00:00:00\",\"closesAt\":\"2027-01-14T18:00:00\",\"reason\":\"Close a day early\",\"version\":" + v + "}")
+                "{\"opensAt\":\"2026-12-26T00:00:00\",\"closesAt\":\"2027-01-14T17:59:00\",\"reason\":\"Close a day early\",\"version\":" + v + "}")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.registrationClosesAt").value("2027-01-14T18:00:00+05:30"));
+            .andExpect(jsonPath("$.data.registrationClosesAt").value("2027-01-14T17:59:00+05:30"))
+            .andExpect(jsonPath("$.data.registrationClosesAtExclusive").value("2027-01-14T18:00:00+05:30"));
 
         em.clear();
         CampSettings s = settingsRepository.getSingleton();

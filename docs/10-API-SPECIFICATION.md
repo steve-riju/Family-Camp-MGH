@@ -100,7 +100,7 @@ Example response:
 }
 ```
 
-`registrationClosesAt` remains unset until the organiser confirms the exact closing time. The date itself is confirmed as 15 January 2027; enforce the final configured instant in IST.
+`registrationClosesAt` is the configured closing minute, default 15 January 2027 23:59 IST (confirmed 22 Dec 2026); submissions are accepted until the end of that minute. It is admin-configurable; enforce the configured value in IST.
 
 ### 3.2 Get public pricing summary
 

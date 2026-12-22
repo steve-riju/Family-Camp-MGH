@@ -13,7 +13,7 @@
 | Area | Confirmed decision |
 |---|---|
 | Event | 15–17 January 2027 |
-| Registration window | 26 December 2026 through 15 January 2027; exact closing time remains open |
+| Registration window | 26 December 2026 00:00 IST through 15 January 2027 23:59 IST (closing time confirmed 22 Dec 2026; admin-configurable) |
 | Age | User-entered age; Child 0–12 inclusive, Adult 13+ |
 | Attendance | Select actual attendance dates from 15, 16 and 17 January |
 | Attendance pricing | Registration fee is the same regardless of attendance duration |
@@ -41,7 +41,7 @@
 
 ### Critical
 
-1. **Exact registration closing time:** Confirm the time and timezone on 15 January 2027. Recommended timezone is IST; confirm whether close is 11:59 PM IST or earlier.
+1. **Exact registration closing time:** **Resolved 22 Dec 2026** — 15 January 2027 23:59 IST by default (accepted until 23:59:59 IST); the admin can change it.
 2. **Gender options:** Confirm the exact gender choices on participant forms and the room policy codes available to admins.
 3. **Mixed-gender family allocation:** Confirm whether parents/guardians and children of different genders may share a room, who approves exceptions and how those exceptions are recorded.
 4. **Late successful Razorpay payment:** Approve the resolution when payment is verified after the five-minute hold expires and the requested inventory has been released or taken by another booking. Recommended: flag for admin review, never overbook, then offer available alternative or manually refund according to policy.
@@ -98,7 +98,7 @@
 
 ## 5. Pre-launch approval checklist
 
-- [ ] Exact registration closing time (IST).
+- [x] Exact registration closing time (IST): 15 January 2027 23:59 IST default, admin-configurable (confirmed 22 Dec 2026).
 - [ ] Gender options and mixed-gender family/guardian exception policy.
 - [ ] Confirm one occupant slot per bed/mat user.
 - [ ] Confirm room-specific bed/mat stock per night.

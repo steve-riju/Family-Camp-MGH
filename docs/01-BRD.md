@@ -7,7 +7,7 @@
 | Event | Family Camp |
 | Event dates | 15–17 January 2027 |
 | Organising body | Madurai Gospel Hall (MGH) |
-| Registration window | 26 December 2026 – 15 January 2027 (closing time to be confirmed) |
+| Registration window | 26 December 2026 00:00 IST – 15 January 2027 23:59 IST (default; admin-configurable) |
 | Document status | Updated stakeholder-review draft |
 | Version | 1.1 |
 | Updated | 18 December 2026 |
@@ -99,7 +99,7 @@ The system includes:
 
 - Camp dates: 15, 16 and 17 January 2027.
 - Registration opens: 26 December 2026.
-- Registration closes: 15 January 2027. Exact closing time and timezone display still require confirmation; use India Standard Time (IST) consistently.
+- Registration closes: 15 January 2027 at 23:59 IST by default (confirmed 22 Dec 2026). Submissions are accepted until 23:59:59 IST. The admin can change the closing date and time; it is configuration, not hardcoded. Use India Standard Time (IST) consistently.
 - Admin must also have a manual registration open/closed control. Closing registration prevents new public bookings but must not prevent admin from viewing existing records.
 
 ### 5.2 Attendance dates

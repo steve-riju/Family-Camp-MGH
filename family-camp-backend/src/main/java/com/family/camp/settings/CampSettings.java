@@ -104,7 +104,7 @@ public class CampSettings {
 		Map<String, Object> m = new LinkedHashMap<>();
 		m.put("eventName", eventName);
 		m.put("registrationOpensAt", registrationOpensAt);
-		m.put("registrationClosesAt", registrationClosesAt);
+		m.put("registrationClosesAtExclusive", registrationClosesAt);
 		m.put("registrationMode", registrationMode);
 		m.put("modeReason", modeReason);
 		m.put("publicHelpPhone", publicHelpPhone);

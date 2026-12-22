@@ -418,7 +418,7 @@ Recovery requirements:
 - Approve admin roles and access boundaries.
 - Confirm final gender codes and mixed-gender family room exceptions.
 - Confirm whether bed and mat each consume exactly one physical room-capacity unit.
-- Confirm exact registration closing time on 15 January 2027 (IST).
+- ~~Confirm exact registration closing time on 15 January 2027 (IST).~~ Confirmed 22 Dec 2026: 23:59 IST default, admin-configurable.
 - Approve late successful payment after hold expiry procedure.
 - Approve cancellation/refund policy and admin post-payment modification handling.
 - Approve public lookup privacy notice and rate-limit policy.

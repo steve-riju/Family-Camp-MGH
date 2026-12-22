@@ -28,7 +28,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
 - Security: deny by default. `/api/v1/public/**` and `/api/v1/webhooks/**` open (CSRF-exempt, cookie-less). `/api/v1/admin/**` = ROLE_ADMIN via server-side session (A10) + SPA CSRF (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header); only `/admin/auth/csrf` and `/admin/auth/login` are anonymous.
 - Admin changes: client sends the `version` it read (stale → `CONCURRENT_MODIFICATION`); sensitive changes write `audit.AuditService.recordAdmin` with before/after; reasons mandatory where docs require.
-- Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `ADMIN_BOOTSTRAP_USERNAME`/`ADMIN_BOOTSTRAP_PASSWORD` (first admin only if none exists; remove after), `SECURE_COOKIES` (default true).
+- Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `BOOTSTRAP_ADMIN_USERNAME`/`BOOTSTRAP_ADMIN_PASSWORD` (min 8 chars; first admin only if none exists; remove after), `SECURE_COOKIES` (default true).
 - Profiles: `dev` (CORS localhost:4200, Swagger on). No profile = safe defaults.
 
 ## Frontend conventions
@@ -49,7 +49,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 4. One accommodation type per participant across all selected nights (V1).
 5. Admin portal English-only; public site English + Tamil. **All emails English only.**
 6. Release plan: R1 = public launch scope; R2 = rooms/allocation, refunds, reports (before ~10 Jan).
-7. Registration window (D1/D2): defaults open 26 Dec 2026 00:00 IST, close 15 Jan 2027 23:59 IST. NOT hardcoded: admin can change close time, extend/reduce, pause, reopen, close permanently. All audited. IST everywhere.
+7. Registration window (D1/D2): defaults open 26 Dec 2026 00:00 IST, close 15 Jan 2027 23:59 IST (A7 approved: closing minute is included, accepted to 23:59:59.999; stored `closes_at` = exclusive next minute; API `registrationClosesAt` = closing minute). NOT hardcoded: admin can change close time, extend/reduce, pause, reopen, close permanently. All audited. IST everywhere.
 8. Room stock (D4): configured once per room, applies independently to each night (15 & 16 Jan); availability tracked per night.
 9. Booking contact who attends must be a participant (D5). Duplicates: warn admin, never auto-merge (D6).
 10. Emails (D7): R1 booking confirmation + payment receipt; R2 allocation/admin notifications.
@@ -67,6 +67,8 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 22. Admin login (A10): server-side session cookie (HttpOnly, Secure, SameSite=Strict) + CSRF; BCrypt; 5 failed attempts → 15-min lock, failures recorded as security events; first admin bootstrapped from env vars only if none exists; no admin-user management yet.
 23. Pricing publish-lock is permanent: no unlock; every price mutation after lock → `PRICING_LOCKED`. Inventory stays editable after lock.
 24. `CLOSED_PERMANENTLY` registration is final: no reopen, pause or window change afterwards.
+25. Event and terms settings stay editable after launch (the pricing lock applies to prices only).
+26. V1 sessions: logout and session expiry are sufficient; disabling an admin takes effect at next login.
 
 ## Pending
-Non-blocking defaults A6, A7, A11–A16 in `docs/17` §12 (A7: `closes_at` treated as exclusive — still a default). Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.
+Non-blocking defaults A6, A11–A16 in `docs/17` §12. Also: refund/privacy text; venue/contacts; hosting/domain; Razorpay live; email provider.

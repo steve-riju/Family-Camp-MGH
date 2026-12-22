@@ -17,7 +17,7 @@ import com.family.camp.audit.AuditService;
 import com.family.camp.config.AppProperties;
 
 /**
- * Creates the first admin from ADMIN_BOOTSTRAP_USERNAME / ADMIN_BOOTSTRAP_PASSWORD, once, and only
+ * Creates the first admin from BOOTSTRAP_ADMIN_USERNAME / BOOTSTRAP_ADMIN_PASSWORD, once, and only
  * while no admin exists (A10). Refuses weak input by failing startup. The password is never logged.
  */
 @Component
@@ -25,7 +25,8 @@ public class AdminBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
     static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9._-]{3,64}$");
-    static final int MIN_PASSWORD_LENGTH = 12;
+    /** NIST SP 800-63B minimum; no stricter policy is specified in docs/11. */
+    static final int MIN_PASSWORD_LENGTH = 8;
 
     private final AppProperties props;
     private final AdminUserRepository repository;
@@ -56,15 +57,15 @@ public class AdminBootstrap implements ApplicationRunner {
         }
         Boolean created = transactions.execute(status -> {
             if (repository.count() > 0) {
-                log.info("Admin bootstrap skipped: an admin already exists. Remove ADMIN_BOOTSTRAP_* variables.");
+                log.info("Admin bootstrap skipped: an admin already exists. Remove the BOOTSTRAP_ADMIN_* variables.");
                 return false;
             }
             String username = config.username().trim();
             if (!USERNAME.matcher(username).matches()) {
-                throw new IllegalStateException("ADMIN_BOOTSTRAP_USERNAME must be 3-64 characters: letters, digits, . _ -");
+                throw new IllegalStateException("BOOTSTRAP_ADMIN_USERNAME must be 3-64 characters: letters, digits, . _ -");
             }
             if (config.password().length() < MIN_PASSWORD_LENGTH) {
-                throw new IllegalStateException("ADMIN_BOOTSTRAP_PASSWORD must be at least " + MIN_PASSWORD_LENGTH + " characters");
+                throw new IllegalStateException("BOOTSTRAP_ADMIN_PASSWORD must be at least " + MIN_PASSWORD_LENGTH + " characters");
             }
             String displayName = config.displayName() == null || config.displayName().isBlank()
                     ? "Administrator" : config.displayName().trim();
