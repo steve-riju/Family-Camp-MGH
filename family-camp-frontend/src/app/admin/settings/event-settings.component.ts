@@ -77,7 +77,7 @@ import { IstPipe, applyServerErrors, serverError } from '../core/format';
             <mat-form-field appearance="outline">
               <mat-label>Terms version</mat-label>
               <input matInput formControlName="termsVersion" maxlength="32" />
-              <mat-hint>Version of the terms registrants must accept.</mat-hint>
+              <mat-hint>Version of the terms registrants must accept. Required: public bookings are refused while this is empty.</mat-hint>
             </mat-form-field>
             @if (saveError()) {
               <p class="form-error" role="alert">{{ saveError() }}</p>

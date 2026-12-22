@@ -1,0 +1,111 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { TranslateModule } from '@ngx-translate/core';
+
+import { indianMobileValidator, maskMobile, normalizeIndianMobile } from '../core/indian-mobile';
+import { PublicApiService } from '../core/public-api.service';
+import { errorKey } from '../core/public-errors';
+import { CampDatePipe } from '../core/public-format';
+import { LookupBooking } from '../core/public.models';
+
+/** docs/03 §5 "Find my booking": mobile only, approved fields only, privacy notice shown first. */
+@Component({
+  selector: 'app-lookup',
+  standalone: true,
+  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatFormFieldModule, MatInputModule,
+    MatProgressBarModule, TranslateModule, CampDatePipe],
+  template: `
+    <div class="page">
+    <h1 class="page-title">{{ 'lookup.title' | translate }}</h1>
+    <p class="notice">{{ 'privacy.lookupNotice' | translate }}</p>
+    <form (ngSubmit)="search()" class="pub-lookup-form">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'lookup.mobile' | translate }}</mat-label>
+        <input matInput [formControl]="mobile" inputmode="tel" autocomplete="tel" maxlength="20" />
+        <mat-error>{{ 'validation.mobile' | translate }}</mat-error>
+      </mat-form-field>
+      <button mat-flat-button color="primary" type="submit" [disabled]="busy()">{{ 'lookup.search' | translate }}</button>
+    </form>
+    @if (busy()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error()! | translate }}</p>
+    }
+
+    @if (results(); as list) {
+      <p class="muted">{{ 'lookup.resultsFor' | translate: { mobile: searched() } }}</p>
+      @if (!list.length) {
+        <p class="empty-state">{{ 'lookup.noMatch' | translate }}</p>
+      }
+      @for (b of list; track b.bookingReference) {
+        <mat-card class="section-card">
+          <mat-card-header>
+            <mat-card-title class="pub-ref">{{ b.bookingReference }}</mat-card-title>
+            <mat-card-subtitle>
+              <span class="pill" [attr.data-state]="b.bookingStatus">{{ 'status.booking.' + b.bookingStatus | translate }}</span>
+              <span class="chip">{{ 'status.payment.' + b.paymentStatus | translate }}</span>
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            @for (p of b.participants; track $index) {
+              <div class="pub-lookup-person">
+                <strong>{{ p.name }}</strong>
+                <span class="muted">{{ p.church }}, {{ p.place }}</span>
+                @for (n of p.accommodation; track n.nightDate) {
+                  <span>
+                    {{ 'review.nightShort' | translate: { night: (n.nightDate | campDate: 'dayMonth') } }} –
+                    {{ 'accommodation.type.' + n.type | translate }}:
+                    @if (n.allocationStatus === 'ALLOCATED') {
+                      {{ n.building }}, {{ n.floor }}, {{ n.room }}
+                    } @else {
+                      {{ 'lookup.allocation.' + n.allocationStatus | translate }}
+                    }
+                  </span>
+                }
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      }
+    }
+    </div>
+  `,
+})
+export class LookupComponent {
+  private readonly api = inject(PublicApiService);
+
+  readonly mobile = new FormControl('', [Validators.required, indianMobileValidator]);
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly results = signal<LookupBooking[] | null>(null);
+  readonly searched = signal('');
+
+  search(): void {
+    const normalized = normalizeIndianMobile(this.mobile.value);
+    if (this.mobile.invalid || !normalized) {
+      this.mobile.markAsTouched();
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.lookup(normalized).subscribe({
+      next: (list) => {
+        this.busy.set(false);
+        this.results.set(list);
+        this.searched.set(maskMobile(normalized));
+        this.mobile.reset(''); // do not keep the full number on screen (docs/10 §3.6)
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.results.set(null);
+        this.error.set(errorKey(e));
+      },
+    });
+  }
+}

@@ -94,6 +94,19 @@ class PublicQuoteApiTest {
     }
 
     @Test
+    void availabilityIsYesNoPerNightTypeAndPoolWithoutCounts() throws Exception {
+        setPoolTotals(0);
+        mvc.perform(get("/api/v1/public/availability"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(6))
+            .andExpect(jsonPath("$.data[0].nightDate").value("2027-01-15"))
+            .andExpect(jsonPath("$.data[0].available").value(false))
+            .andExpect(jsonPath("$.data[0].total").doesNotExist());
+        setPoolTotals(3);
+        mvc.perform(get("/api/v1/public/availability")).andExpect(jsonPath("$.data[0].available").value(true));
+    }
+
+    @Test
     void quoteIsRejectedWhileRegistrationIsNotOpen() throws Exception {
         quote(booking("9876543210", "9876543210", participant("A", 30, "MALE", null, null, null, ALL_DATES)))
             .andExpect(status().isConflict())

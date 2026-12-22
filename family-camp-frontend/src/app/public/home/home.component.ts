@@ -1,0 +1,156 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { RouterLink } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
+import { catchError, forkJoin, of } from 'rxjs';
+
+import { CampStore } from '../core/camp.store';
+import { PublicApiService } from '../core/public-api.service';
+import { errorKey } from '../core/public-errors';
+import { CampDatePipe, InrPipe, IstDateTimePipe, nextDay } from '../core/public-format';
+import { PoolAvailability, PublicPricing } from '../core/public.models';
+import { KolamComponent } from '../shell/kolam.component';
+
+/** docs/03 §3 landing page. */
+@Component({
+  selector: 'app-home',
+  standalone: true,
+  imports: [RouterLink, MatIconModule, MatProgressBarModule, TranslateModule, InrPipe, CampDatePipe, IstDateTimePipe,
+    KolamComponent],
+  template: `
+    @if (!camp() && !error()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    @if (error()) {
+      <div class="page"><p class="alert" role="alert">{{ error()! | translate }}</p></div>
+    }
+    @if (camp(); as c) {
+      <section class="hero">
+        <div class="hero__inner">
+          <app-kolam class="hero__kolam" />
+          <div class="hero__text">
+            <p class="hero__host">{{ 'home.host' | translate }}</p>
+            <h1 class="hero__title">{{ 'home.heading' | translate }}</h1>
+            <p class="hero__dates">{{ c.eventDates[0] | campDate: 'dayMonth' }} – {{ c.eventDates[c.eventDates.length - 1] | campDate }}</p>
+            <p class="hero__status">
+              <span class="pill" [attr.data-state]="c.registrationStatus">{{ 'status.registration.' + c.registrationStatus | translate }}</span>
+            </p>
+            @if (c.registrationOpen) {
+              <a routerLink="/register" class="btn btn--turmeric btn--large">{{ 'home.register' | translate }}</a>
+              <p class="hero__note">{{ 'home.window' | translate: { opens: (c.registrationOpensAt | istDateTime), closes: (c.registrationClosesAt | istDateTime) } }}</p>
+            } @else {
+              <p class="hero__note">{{ 'home.closedNotice.' + c.registrationStatus | translate }}</p>
+            }
+            <a routerLink="/booking/lookup" class="hero__link">{{ 'nav.lookupLong' | translate }}</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="page">
+        @if (c.registrationOpen) {
+          <section class="block">
+            <h2 class="block__title">{{ 'home.how.title' | translate }}</h2>
+            <ol class="steps">
+              <li><strong>{{ 'home.how.people' | translate }}</strong><span>{{ 'home.how.peopleText' | translate }}</span></li>
+              <li><strong>{{ 'home.how.stay' | translate }}</strong><span>{{ 'home.how.stayText' | translate }}</span></li>
+              <li><strong>{{ 'home.how.pay' | translate }}</strong><span>{{ 'home.how.payText' | translate }}</span></li>
+            </ol>
+          </section>
+        }
+
+        @if (pricing(); as p) {
+          @if (p.published) {
+            <section class="block">
+              <h2 class="block__title">{{ 'home.fees' | translate }}</h2>
+              <ul class="price-list">
+                <li><span>{{ 'home.adultFee' | translate: { age: c.childMaxAge + 1 } }}</span><b>{{ p.adultRegistrationFee | inr }}</b></li>
+                <li><span>{{ 'home.childFee' | translate: { age: c.childMaxAge } }}</span><b>{{ p.childRegistrationFee | inr }}</b></li>
+              </ul>
+              <h3 class="block__subtitle">{{ 'home.accommodationPerNight' | translate }}</h3>
+              <ul class="price-list">
+                @for (r of rates(); track r.key) {
+                  <li>
+                    <span>
+                      {{ 'accommodation.type.' + r.key | translate }}
+                      @if (r.rate.subsidyPerNight > 0) {
+                        <small class="price-list__was">{{ 'home.afterSubsidy' | translate: { gross: (r.rate.grossPerNight | inr), subsidy: (r.rate.subsidyPerNight | inr) } }}</small>
+                      }
+                    </span>
+                    <b>{{ r.rate.participantPerNight | inr }}</b>
+                  </li>
+                }
+              </ul>
+              <p class="fine">{{ 'home.feeNote' | translate }}</p>
+            </section>
+          }
+        }
+
+        @if (nights().length) {
+          <section class="block">
+            <h2 class="block__title">{{ 'home.availability' | translate }}</h2>
+            <div class="nights">
+              @for (n of nights(); track n.night) {
+                <div class="night">
+                  <h3 class="night__title">{{ 'accommodation.nightLabel' | translate: { night: (n.night | campDate: 'dayMonth'), morning: (n.morning | campDate: 'dayMonth') } }}</h3>
+                  <ul class="night__pools">
+                    @for (a of n.pools; track a.pool + a.type) {
+                      <li [class.is-full]="!a.available">
+                        <span>{{ 'accommodation.pool.' + a.type + '_' + a.pool | translate }}</span>
+                        <span class="pill" [attr.data-state]="a.available ? 'OPEN' : 'CLOSED'">{{ (a.available ? 'availability.available' : 'availability.soldOut') | translate }}</span>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+            <p class="fine">{{ 'home.availabilityNote' | translate }}</p>
+          </section>
+        }
+
+        <section class="block block--quiet">
+          <h2 class="block__title">{{ 'home.policies' | translate }}</h2>
+          <p>{{ 'privacy.lookupNotice' | translate }}</p>
+          <p class="fine">{{ 'home.policyPending' | translate }}</p>
+        </section>
+      </div>
+    }
+  `,
+})
+export class HomeComponent implements OnInit {
+  private readonly api = inject(PublicApiService);
+  private readonly campStore = inject(CampStore);
+
+  readonly camp = this.campStore.camp;
+  readonly pricing = signal<PublicPricing | null>(null);
+  readonly availability = signal<PoolAvailability[]>([]);
+  readonly loadError = signal<string | null>(null);
+  readonly error = computed(() => this.loadError() ?? (this.campStore.error() ? 'errors.' + this.campStore.error() : null));
+
+  readonly rates = computed(() => {
+    const p = this.pricing();
+    return p?.bed && p.mat ? [{ key: 'BED', rate: p.bed }, { key: 'MAT', rate: p.mat }] : [];
+  });
+
+  readonly nights = computed(() => {
+    const byNight = new Map<string, PoolAvailability[]>();
+    for (const a of this.availability()) {
+      byNight.set(a.nightDate, [...(byNight.get(a.nightDate) ?? []), a]);
+    }
+    return [...byNight.entries()].map(([night, pools]) => ({ night, morning: nextDay(night), pools }));
+  });
+
+  ngOnInit(): void {
+    this.campStore.load().subscribe();
+    forkJoin({
+      pricing: this.api.pricing(),
+      availability: this.api.availability().pipe(catchError(() => of([] as PoolAvailability[]))),
+    }).subscribe({
+      next: ({ pricing, availability }) => {
+        this.pricing.set(pricing);
+        this.availability.set(availability);
+      },
+      error: (e) => this.loadError.set(errorKey(e)),
+    });
+  }
+}

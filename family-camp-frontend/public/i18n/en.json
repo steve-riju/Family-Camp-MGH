@@ -1,5 +1,253 @@
 {
   "app": {
     "title": "Family Camp 2027"
+  },
+  "nav": {
+    "lookup": "Find my booking",
+    "lookupLong": "Already registered? Find your booking",
+    "switchLanguage": "Change language",
+    "skip": "Skip to content"
+  },
+  "footer": {
+    "organiser": "Organised by Madurai Gospel Hall (MGH)."
+  },
+  "help": {
+    "title": "Need help with a booking or payment?",
+    "phone": "Phone",
+    "email": "Email"
+  },
+  "common": {
+    "next": "Next",
+    "back": "Back",
+    "yes": "Yes",
+    "no": "No",
+    "bookingReference": "Booking reference"
+  },
+  "home": {
+    "host": "Madurai Gospel Hall",
+    "heading": "Family Camp 2027",
+    "how": {
+      "title": "How registration works",
+      "people": "Add everyone coming",
+      "peopleText": "One mobile number registers the whole family. Enter each person, their age and the days they will attend.",
+      "stay": "Choose a place to sleep, if you need one",
+      "stayText": "A bed in a family room, or a floor mat in the men's or women's dormitory, for any night. You can skip this.",
+      "pay": "Pay online to confirm",
+      "payText": "Your places are held for a few minutes while you pay by UPI, card or net banking. You get a booking reference straight away."
+    },
+    "afterSubsidy": "{{gross}} less {{subsidy}} camp subsidy",
+    "window": "Registration is open from {{opens}} to {{closes}}.",
+    "register": "Register now",
+    "multiParticipant": "One mobile number can register several participants in one booking.",
+    "closedNotice": {
+      "NOT_YET_OPEN": "Registration has not opened yet. Please come back when it opens.",
+      "PAUSED": "Registration is paused for now. Please check again later.",
+      "CLOSED": "Registration is closed. You can still find an existing booking."
+    },
+    "fees": "Fees",
+    "adultFee": "Registration – adult (age {{age}} and above)",
+    "childFee": "Registration – child (age {{age}} and below)",
+    "accommodationPerNight": "Accommodation per person, per night (optional)",
+    "feeNote": "The registration fee is the same whichever days you attend. Your exact total is calculated before payment.",
+    "availability": "Accommodation availability",
+    "availabilityNote": "Availability changes as people book. It is confirmed only when you reach payment.",
+    "policies": "Privacy and refund policy",
+    "policyPending": "The full privacy notice and cancellation/refund policy will be published here before registration opens."
+  },
+  "status": {
+    "registration": {
+      "OPEN": "Registration open",
+      "NOT_YET_OPEN": "Opening soon",
+      "PAUSED": "Registration paused",
+      "CLOSED": "Registration closed"
+    },
+    "booking": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "CONFIRMED": "Confirmed",
+      "PAYMENT_REVIEW": "Payment received – under review",
+      "CANCELLED": "Cancelled"
+    },
+    "payment": {
+      "NOT_INITIATED": "Not started",
+      "PENDING": "Pending",
+      "PAID": "Paid",
+      "FAILED": "Failed",
+      "PARTIALLY_REFUNDED": "Partly refunded",
+      "REFUNDED": "Refunded"
+    }
+  },
+  "category": {
+    "CHILD": "Child",
+    "ADULT": "Adult"
+  },
+  "gender": {
+    "MALE": "Male",
+    "FEMALE": "Female"
+  },
+  "accommodation": {
+    "type": {
+      "BED": "Bed",
+      "MAT": "Floor mat"
+    },
+    "pool": {
+      "BED_FAMILY": "Bed (family rooms)",
+      "MAT_MALE": "Floor mat – men's dormitory",
+      "MAT_FEMALE": "Floor mat – women's dormitory"
+    },
+    "dorm": {
+      "MALE": "Men's dormitory",
+      "FEMALE": "Women's dormitory"
+    },
+    "nightLabel": "{{night}} night ({{night}} – {{morning}})",
+    "bothNights": "Both nights",
+    "bedNote": "Beds are in shared family rooms. The camp team places families in rooms.",
+    "adultDormNote": "Adults on a floor mat stay in the dormitory for their gender.",
+    "childDormNote": "A child on a floor mat may stay in either the men's or the women's dormitory.",
+    "allocationNote": "Rooms are assigned by the camp admin team, following each room’s gender allocation and shared capacity. You cannot choose a room."
+  },
+  "availability": {
+    "available": "Available",
+    "soldOut": "Sold out"
+  },
+  "price": {
+    "gross": "Price",
+    "subsidy": "MGH subsidy",
+    "youPay": "You pay",
+    "registration": "Registration fee",
+    "accommodationGross": "Accommodation (before subsidy)",
+    "accommodationNet": "Accommodation to pay",
+    "participantTotal": "Participant total",
+    "grossTotal": "Total before subsidy",
+    "subsidyTotal": "Total MGH subsidy",
+    "payable": "Amount to pay"
+  },
+  "privacy": {
+    "lookupNotice": "We do not send an OTP. Anyone who knows the registered mobile number can look up these booking details: participant names, church, place, payment status and accommodation."
+  },
+  "register": {
+    "title": "Register for Family Camp 2027",
+    "contactStep": "Booking contact",
+    "noOtpNotice": "We do not send an OTP. Re-entering your mobile number only checks for typing mistakes. Anyone who knows this number may be able to look up the booking information listed in our privacy notice.",
+    "primaryMobile": "Mobile number",
+    "mobileHint": "Indian mobile number, e.g. 98765 43210",
+    "confirmMobile": "Re-enter mobile number",
+    "email": "Email (optional)",
+    "emailHint": "We send your booking details and receipt here.",
+    "additionalMobile": "Alternative mobile number",
+    "optional": "Optional",
+    "participantsStep": "Participants",
+    "contactAttendsNote": "If you are attending too, add yourself as a participant.",
+    "sameChurch": "Use the same church and place for all participants",
+    "sameChurchConfirm": "Some participants already have a different church or place. Replace them with the first participant’s church and place?",
+    "participantN": "Participant {{n}}",
+    "removeParticipant": "Remove participant",
+    "addParticipant": "Add another participant",
+    "review": "Review booking"
+  },
+  "participant": {
+    "name": "Full name",
+    "age": "Age (completed years)",
+    "gender": "Gender",
+    "church": "Church name",
+    "place": "Place",
+    "attendance": "Days attending",
+    "attendanceNote": "Choose the days this person will attend. This does not book accommodation.",
+    "needAccommodation": "Accommodation",
+    "accommodationType": "Bed or floor mat?",
+    "dormitory": "Dormitory",
+    "nights": "Which nights?",
+    "preference": "Accommodation request (optional)",
+    "preferenceHint": "A request only – not guaranteed."
+  },
+  "validation": {
+    "required": "This is required.",
+    "mobile": "Enter a valid Indian mobile number (10 digits starting with 6–9).",
+    "email": "Enter a valid email address.",
+    "age": "Enter an age between 0 and 120.",
+    "attendance": "Choose at least one day.",
+    "incomplete": "Some details are missing",
+    "fixErrors": "Please complete the highlighted details."
+  },
+  "review": {
+    "title": "Review your booking",
+    "edit": "Edit details",
+    "ageCategory": "Age {{age}}",
+    "nightShort": "{{night}} night",
+    "summary": "Booking summary",
+    "counts": "{{total}} participant(s): {{adults}} adult(s), {{children}} child(ren)",
+    "headcount": "Attending",
+    "accommodationNeeds": "Accommodation requested",
+    "unavailableNotice": "Some accommodation you chose is no longer available. Please change it, or register without accommodation.",
+    "accept": "I have reviewed these details and accept the booking terms, privacy notice and cancellation/refund policy (version {{version}}).",
+    "holdNotice": "When you continue, the accommodation is held for {{minutes}} minutes while you pay.",
+    "fullPayment": "Full payment is required now through Razorpay.",
+    "continueToPayment": "Continue to pay {{amount}}"
+  },
+  "payment": {
+    "title": "Payment",
+    "verifying": "Verifying your payment… please do not close this page.",
+    "amount": "Amount",
+    "holdCountdown": "Your accommodation is held for {{time}}.",
+    "holdUntil": "Hold ends at {{time}}",
+    "holdExpired": "The accommodation hold has ended. Check availability again to continue.",
+    "noRoomYet": "Rooms are assigned later by the camp team.",
+    "payNow": "Pay {{amount}}",
+    "checkAgain": "Check availability and pay",
+    "resumeIntro": "To continue paying for booking {{reference}}, enter the mobile number used for the booking.",
+    "resume": "Continue",
+    "notCompleted": "Payment was not completed. You can try again.",
+    "checkoutUnavailable": "The payment window could not be opened. Check your connection and try again."
+  },
+  "result": {
+    "title": {
+      "CONFIRMED": "Booking confirmed",
+      "PAYMENT_REVIEW": "Payment received – under review",
+      "PAYMENT_PENDING": "Payment is being confirmed",
+      "PAYMENT_FAILED": "Payment failed",
+      "UNKNOWN": "Your booking"
+    },
+    "text": {
+      "CONFIRMED": "Thank you. Your registration is confirmed.",
+      "PAYMENT_REVIEW": "We received your payment. Accommodation confirmation needs a review by the camp team; they will contact you.",
+      "PAYMENT_PENDING": "We have not received confirmation from Razorpay yet. Please check “Find my booking” in a few minutes. Do not pay again.",
+      "PAYMENT_FAILED": "The payment did not go through and no booking was confirmed. You can try again.",
+      "UNKNOWN": "Use “Find my booking” with your mobile number to see the current status."
+    },
+    "paymentStatus": "Payment status",
+    "amountPaid": "Amount paid",
+    "participantCount": "{{n}} participant(s)",
+    "roomPending": "room pending admin allocation",
+    "emailSent": "Booking details and the receipt will be sent to {{email}}.",
+    "saveReference": "No email was given. Please save or print this page and keep your booking reference.",
+    "print": "Print / save receipt",
+    "tryAgain": "Try payment again",
+    "newBooking": "Start a new booking"
+  },
+  "lookup": {
+    "title": "Find my booking",
+    "mobile": "Registered mobile number",
+    "search": "Find",
+    "resultsFor": "Results for {{mobile}}",
+    "noMatch": "No paid booking was found for this number. If you have just paid, wait a few minutes and try again, or contact us.",
+    "allocation": {
+      "AWAITING_ALLOCATION": "room pending admin allocation",
+      "UNDER_REVIEW": "under review by the camp team"
+    }
+  },
+  "errors": {
+    "VALIDATION_ERROR": "Some details are not valid. Please check and try again.",
+    "MOBILE_MISMATCH": "The two mobile numbers do not match.",
+    "NOT_FOUND": "No matching booking was found.",
+    "REGISTRATION_CLOSED": "Registration is not open right now.",
+    "INVENTORY_UNAVAILABLE": "The accommodation below is no longer available:",
+    "HOLD_EXPIRED": "The accommodation hold has ended. Please check availability again.",
+    "PAYMENT_ALREADY_PROCESSED": "This booking request was already submitted with different details. Please start again.",
+    "PAYMENT_AMOUNT_MISMATCH": "We could not verify this payment. If money was taken, contact us with your booking reference.",
+    "RATE_LIMITED": "Too many attempts. Please wait a minute and try again.",
+    "PAYMENT_PROVIDER_UNAVAILABLE": "The payment service is not responding. Please try again shortly.",
+    "DATA_CONFLICT": "Your payment is being prepared. Please try again in a moment.",
+    "NETWORK_ERROR": "Unable to reach the server. Check your internet connection.",
+    "INTERNAL_ERROR": "Something went wrong. Please try again.",
+    "UNKNOWN_ERROR": "Something went wrong. Please try again."
   }
 }
