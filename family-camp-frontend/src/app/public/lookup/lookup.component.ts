@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -25,7 +25,7 @@ import { HelpContactsComponent } from '../shell/help-contacts.component';
     <div class="page">
     <h1 class="page-title">{{ 'lookup.title' | translate }}</h1>
     <p class="notice">{{ 'privacy.lookupNotice' | translate }} <a routerLink="/privacy">{{ 'legal.privacyTitle' | translate }}</a></p>
-    <form (ngSubmit)="search()" class="pub-lookup-form">
+    <form [formGroup]="form" #f="ngForm" (ngSubmit)="search(f)" class="pub-lookup-form">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'lookup.mobile' | translate }}</mat-label>
         <input matInput [formControl]="mobile" inputmode="tel" autocomplete="tel" maxlength="20" />
@@ -84,12 +84,14 @@ export class LookupComponent {
   private readonly api = inject(PublicApiService);
 
   readonly mobile = new FormControl('', [Validators.required, indianMobileValidator]);
+  /** ngSubmit only fires with a form directive on <form>; a bare [formControl] does not provide one. */
+  readonly form = new FormGroup({ mobile: this.mobile });
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly results = signal<LookupBooking[] | null>(null);
   readonly searched = signal('');
 
-  search(): void {
+  search(formDir?: FormGroupDirective): void {
     const normalized = normalizeIndianMobile(this.mobile.value);
     if (this.mobile.invalid || !normalized) {
       this.mobile.markAsTouched();
@@ -102,7 +104,8 @@ export class LookupComponent {
         this.busy.set(false);
         this.results.set(list);
         this.searched.set(maskMobile(normalized));
-        this.mobile.reset(''); // do not keep the full number on screen (docs/10 §3.6)
+        // do not keep the full number on screen (docs/10 §3.6); clear submitted state so no error shows
+        if (formDir) { formDir.resetForm({ mobile: '' }); } else { this.mobile.reset(''); }
       },
       error: (e) => {
         this.busy.set(false);
