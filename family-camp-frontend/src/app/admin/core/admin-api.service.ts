@@ -5,6 +5,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../core/api/api-response';
 import {
+  BackupStatus,
   AllocationFilters,
   AllocationQueuePage,
   AllocationView,
@@ -58,6 +59,19 @@ export class AdminApiService {
   private readonly base = `${environment.apiBaseUrl}/admin`;
 
   // dashboard
+  getBackup(): Observable<BackupStatus | null> {
+    return this.unwrap(this.http.get<ApiResponse<BackupStatus | null>>(`${this.base}/backup`));
+  }
+
+  /** Re-checks the admin's own password on the server, then starts the backup in the background. */
+  startBackup(password: string): Observable<BackupStatus> {
+    return this.unwrap(this.http.post<ApiResponse<BackupStatus>>(`${this.base}/backup`, { password }));
+  }
+
+  downloadBackup(id: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.base}/backup/${encodeURIComponent(id)}/download`, { responseType: 'blob', observe: 'response' });
+  }
+
   getAdmins(): Observable<AdminAccount[]> {
     return this.unwrap(this.http.get<ApiResponse<AdminAccount[]>>(`${this.base}/admins`));
   }

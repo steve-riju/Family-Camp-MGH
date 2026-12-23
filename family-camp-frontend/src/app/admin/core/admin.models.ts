@@ -792,3 +792,19 @@ export interface ReportFilters {
   accommodation?: string;
   q?: string;
 }
+
+/** Database backup job (latest only). Only the admin who started it ("mine") may download it. */
+export interface BackupStatus {
+  id: string;
+  state: 'RUNNING' | 'READY' | 'FAILED' | 'DOWNLOADED' | 'EXPIRED';
+  requestedBy: string;
+  mine: boolean;
+  startedAt: string;
+  finishedAt: string | null;
+  expiresAt: string | null;
+  tablesDone: number;
+  tablesTotal: number;
+  sizeBytes: number | null;
+  rows: number | null;
+  fileName: string;
+}

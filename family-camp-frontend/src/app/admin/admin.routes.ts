@@ -108,6 +108,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./admins/admins.component').then((m) => m.AdminsComponent),
       },
       {
+        path: 'backup',
+        title: 'Database backup',
+        loadComponent: () => import('./backup/backup.component').then((m) => m.BackupComponent),
+      },
+      {
         path: 'inventory',
         title: 'Inventory',
         loadComponent: () => import('./inventory/inventory.component').then((m) => m.InventoryComponent),

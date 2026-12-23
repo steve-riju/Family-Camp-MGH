@@ -1,6 +1,6 @@
 package com.family.camp.admin;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -18,7 +18,7 @@ public final class AdminAccountDtos {
     public static final int MAX_PASSWORD = 128;
 
     public record AdminAccount(Long id, String username, String displayName, String email, String status,
-            boolean usingInitialPassword, boolean you, Instant lastLoginAt, Instant createdAt, int version) {
+            boolean usingInitialPassword, boolean you, OffsetDateTime lastLoginAt, OffsetDateTime createdAt, int version) {
     }
 
     public record CreateAdminRequest(

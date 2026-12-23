@@ -2,6 +2,7 @@ package com.family.camp.admin;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -159,12 +160,42 @@ public class AdminAccountService {
                 admin.getPasswordChangedAt(), false), Map.of(), false);
     }
 
+    /** Outcome of a password re-check (step-up) before a sensitive action such as a database backup. */
+    public record VerifyOutcome(boolean verified, boolean lockedNow) {
+    }
+
+    /**
+     * Re-checks the signed-in admin's own password. A wrong password counts towards the same lockout as a failed
+     * login (and is recorded as a security event); this returns instead of throwing so that counter commits.
+     */
+    @Transactional
+    public VerifyOutcome verifyOwnPassword(String password, String purpose) {
+        AdminPrincipal me = CurrentAdmin.require();
+        AdminUser admin = repository.findByIdForUpdate(me.id())
+                .orElseThrow(() -> new BusinessException(ErrorCode.ADMIN_SESSION_REVOKED));
+        if (password != null && passwordEncoder.matches(password, admin.getPasswordHash())) {
+            return new VerifyOutcome(true, false);
+        }
+        boolean lockedNow = admin.recordFailedLogin(clock.instant(), props.security().maxFailedLogins(),
+                props.security().lockoutDuration());
+        securityEvents.record(SecurityEvent.Type.ADMIN_LOGIN_FAILED, admin.getUsername(), purpose + ": wrong password");
+        if (lockedNow) {
+            securityEvents.record(SecurityEvent.Type.ADMIN_ACCOUNT_LOCKED, admin.getUsername(), purpose);
+        }
+        return new VerifyOutcome(false, lockedNow);
+    }
+
     private AdminAccount toDto(AdminUser a, Long me) {
         return toDto(a, me, a.isActive() && usesInitialPassword(a));
     }
 
-    private static AdminAccount toDto(AdminUser a, Long me, boolean initial) {
+    private AdminAccount toDto(AdminUser a, Long me, boolean initial) {
         return new AdminAccount(a.getId(), a.getUsername(), a.getDisplayName(), a.getEmail(), a.getStatus().name(),
-                initial, a.getId().equals(me), a.getLastLoginAt(), a.getCreatedAt(), a.getVersion());
+                initial, a.getId().equals(me), ist(a.getLastLoginAt()), ist(a.getCreatedAt()), a.getVersion());
+    }
+
+    /** IST offset date-time, as every admin API sends times (the portal formats them without the browser zone). */
+    private OffsetDateTime ist(Instant t) {
+        return t == null ? null : t.atZone(props.businessZone()).toOffsetDateTime();
     }
 }

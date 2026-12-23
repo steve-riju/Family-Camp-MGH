@@ -28,6 +28,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
 - Security: deny by default. `/api/v1/public/**` and `/api/v1/webhooks/**` open (CSRF-exempt, cookie-less). `/api/v1/admin/**` = ROLE_ADMIN via server-side session (A10) + SPA CSRF (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header); only `/admin/auth/csrf` and `/admin/auth/login` are anonymous.
 - Admin changes: client sends the `version` it read (stale → `CONCURRENT_MODIFICATION`); sensitive changes write `audit.AuditService.recordAdmin` with before/after; reasons mandatory where docs require.
+- Admin API times are IST `OffsetDateTime` (the portal `ist` pipe expects an offset string); never send raw `Instant`s for display.
 - Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `BOOTSTRAP_ADMIN_USERNAME`/`BOOTSTRAP_ADMIN_PASSWORD` (min 8 chars; creates the first admin only if none exists; the password is also the shared initial password of admins added in the portal, so keep it set), `SECURE_COOKIES` (default true).
 - Profiles: `dev` (CORS localhost:4200, Swagger on). No profile = safe defaults.
 
@@ -78,6 +79,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 32. Child = age 12 and under, fixed (not admin-editable); keep the DB constraint. A14: six-column pricing (bed/mat × gross/subsidy/net).
 33. A12: `manual_collection` records money collected outside checkout (booking, amount, date, method/reference, admin); audited; counted in financials; never alters Razorpay rows.
 34. Payment review (D10/B4): resolutions are server-checked; refunds are only recorded (never initiated); accommodation is provided only if every needed night is free (never overbook). ALTERNATIVE_ACCEPTED / BOOKING_REINSTATED wait for R2 edits/cancellations.
+35. Database backup (24 Dec 2026): admin re-enters own password (wrong = counts towards lockout); `backup.DatabaseDumper` writes a pure-Java SQL dump from one consistent InnoDB snapshot (no mysqldump, no locks) on one background thread; one at a time; ZIP downloadable only by its creator, deleted after download / 30 min / restart; create + download audited. Not encrypted (approved).
 
 ## Pending
 Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; hosting/domain; **replace placeholder email `abc@gmail.com`** in `public/core/camp-info.ts` (venue + public contacts live there) and in admin Event settings (help email used by emails); Razorpay live; `MAIL_PASSWORD` (Gmail App Password).

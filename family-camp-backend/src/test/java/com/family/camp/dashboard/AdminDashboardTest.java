@@ -72,6 +72,10 @@ class AdminDashboardTest {
     @AfterEach
     void tearDown() {
         db.restore();
+        if (dashAdmin != null) {
+            jdbcTemplate.update("DELETE FROM audit_log WHERE admin_user_id = ?", dashAdmin.getId());
+            jdbcTemplate.update("DELETE FROM admin_user WHERE id = ?", dashAdmin.getId());
+        }
     }
 
     @Autowired com.family.camp.support.AdminTestSupport admins;

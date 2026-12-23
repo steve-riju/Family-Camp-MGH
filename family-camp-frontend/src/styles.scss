@@ -742,6 +742,29 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .am-effects { margin: 8px 0 16px; padding-left: 20px; }
 .am-effects li { margin: 2px 0; }
 
+/* ---------------------------------------------------------------- database backup */
+.dbk-lede { max-width: 62ch; margin: 0 0 16px; }
+.dbk-card { display: grid; gap: 14px; max-width: 760px; }
+.dbk-state { display: flex; gap: 14px; align-items: flex-start; }
+.dbk-state h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.dbk-state p { margin: 0 0 4px; }
+.mat-icon.dbk-icon { flex: none; line-height: 40px; width: 40px; height: 40px; font-size: 40px; color: var(--leaf); }
+.mat-icon.dbk-icon--busy { color: var(--turmeric-deep); }
+.mat-icon.dbk-icon--bad { color: var(--kumkum); }
+.dbk-file { overflow-wrap: anywhere; }
+.dbk-file .muted { margin-left: 8px; }
+.dbk-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dbk-note { margin: 0; font-size: 0.88rem; }
+.dbk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; max-width: 760px; margin-top: 16px; }
+.dbk-info { padding: 16px 18px; border-radius: 14px; background: var(--leaf-tint); font-size: 0.93rem; }
+.dbk-info h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 1rem; }
+.dbk-info ul { margin: 0; padding-left: 18px; }
+.dbk-info li + li { margin-top: 4px; }
+.dbk-info p { margin: 0; }
+.dbk-info--warn { background: #f6e3e1; }
+.dbk-info--warn mat-icon { color: var(--kumkum); }
+.dbk-dialog-lede { margin: 0 0 12px; }
+
 /* ---------------------------------------------------------------- public connection states */
 .load-error { display: grid; justify-items: center; gap: 10px; margin: 24px auto; max-width: 460px; padding: 28px 20px; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
 .load-error__icon { font-size: 44px; width: 44px; height: 44px; color: var(--kumkum); }

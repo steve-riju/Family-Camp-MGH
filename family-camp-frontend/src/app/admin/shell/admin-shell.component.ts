@@ -118,6 +118,7 @@ export class AdminShellComponent {
     { path: '/admin/accommodation', icon: 'apartment', label: 'Buildings & rooms' },
     { path: '/admin/inventory', icon: 'inventory_2', label: 'Inventory' },
     { path: '/admin/admins', icon: 'manage_accounts', label: 'Administrators' },
+    { path: '/admin/backup', icon: 'backup', label: 'Database backup' },
   ];
 
   constructor() {

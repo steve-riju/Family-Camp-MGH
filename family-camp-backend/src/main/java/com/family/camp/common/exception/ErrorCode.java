@@ -33,6 +33,8 @@ public enum ErrorCode {
     ROOM_ALLOCATION_CONFLICT(HttpStatus.CONFLICT, "This room allocation is not possible."),
     PAYMENT_ALREADY_PROCESSED(HttpStatus.CONFLICT, "This payment has already been processed."),
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "Payment amount, currency or order does not match."),
+    BACKUP_IN_PROGRESS(HttpStatus.CONFLICT, "A database backup is already being created. Please wait for it to finish."),
+    BACKUP_NOT_AVAILABLE(HttpStatus.GONE, "This backup is no longer available. Please create a new one."),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later."),
     PAYMENT_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "The payment provider is currently unavailable."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
