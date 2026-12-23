@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import { BookingRequest, Checkout, Quote, Verification } from './public.models';
+import { BookingRequest, Checkout, Quote, Verification, VerifyRequest } from './public.models';
 
 interface DraftState {
   request: BookingRequest | null;
@@ -44,6 +44,15 @@ export class BookingDraftService {
   setVerification(verification: Verification): void {
     this.patch({ verification });
   }
+
+  /**
+   * The Razorpay callback values of the last payment in this tab, kept in memory only (never storage), so the
+   * confirmation page can ask the backend again after a connection failure. Re-verifying is idempotent per
+   * payment id on the server and never creates a new payment.
+   */
+  readonly lastVerify = signal<VerifyRequest | null>(null);
+  /** The last verification attempt could not reach the server (shown as "we could not confirm yet"). */
+  readonly verifyInterrupted = signal(false);
 
   /** Same body → same key; changed body → new key. */
   idempotencyKeyFor(body: BookingRequest): string {

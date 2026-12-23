@@ -2,12 +2,11 @@ import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, tap, throwError } from 'rxjs';
 
+import { isConnectionError } from '../../core/api/api-error.interceptor';
 import { ApiError } from '../../core/api/api-response';
 import { AdminAuthService } from './admin-auth.service';
 import { AdminConnectionService } from './admin-connection.service';
 import { AdminSessionEvents, reasonFor } from './admin-session-events';
-
-const UNREACHABLE = new Set([0, 502, 503, 504]);
 
 /**
  * Admin API calls only (registered outside apiErrorInterceptor, so errors are ApiError):
@@ -37,7 +36,7 @@ export const adminSessionInterceptor: HttpInterceptorFn = (req, next) => {
     }),
     catchError((err: unknown) => {
       if (err instanceof ApiError) {
-        if (UNREACHABLE.has(err.status)) {
+        if (isConnectionError(err)) {
           connection.markDown();
         } else {
           connection.markUp();

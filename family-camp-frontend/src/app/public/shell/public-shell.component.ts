@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -31,6 +31,9 @@ import { HelpContactsComponent } from './help-contacts.component';
         </button>
       </nav>
     </header>
+    @if (offline()) {
+      <p class="site-offline" role="alert"><mat-icon aria-hidden="true">wifi_off</mat-icon> {{ 'errors.OFFLINE' | translate }}</p>
+    }
     <main id="main" class="site-main">
       <router-outlet />
     </main>
@@ -52,9 +55,21 @@ import { HelpContactsComponent } from './help-contacts.component';
 export class PublicShellComponent implements OnInit {
   private readonly language = inject(LanguageService);
   private readonly campStore = inject(CampStore);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Browser-reported connectivity; requests still decide (the server may be unreachable while "online"). */
+  readonly offline = signal(typeof navigator !== 'undefined' && navigator.onLine === false);
 
   ngOnInit(): void {
     this.campStore.load().subscribe();
+    const online = () => this.offline.set(false);
+    const offline = () => this.offline.set(true);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+    });
   }
 
   other(): AppLanguage {

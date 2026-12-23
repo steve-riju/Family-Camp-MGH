@@ -10,7 +10,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, merge } from 'rxjs';
+import { debounceTime, distinctUntilChanged, merge, Subscription } from 'rxjs';
 
 import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
@@ -170,6 +170,7 @@ const PAGE_SIZES = [25, 50, 100];
   `,
 })
 export class ParticipantsComponent implements OnInit {
+  private inflight: Subscription | null = null;
   private readonly api = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -234,7 +235,8 @@ export class ParticipantsComponent implements OnInit {
     this.filtered.set(Object.entries(f).some(([k, v]) => k !== 'sort' && v !== '' && v !== false));
     this.loading.set(true);
     this.error.set(null);
-    this.api.getParticipants(f, this.pageIndex(), this.pageSize()).subscribe({
+    this.inflight?.unsubscribe(); // a newer filter/page wins; never show a stale response
+    this.inflight = this.api.getParticipants(f, this.pageIndex(), this.pageSize()).subscribe({
       next: (p) => {
         this.page.set(p);
         this.loading.set(false);

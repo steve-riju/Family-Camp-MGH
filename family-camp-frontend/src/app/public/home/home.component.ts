@@ -14,19 +14,20 @@ import { errorKey } from '../core/public-errors';
 import { CampDatePipe, InrPipe, IstDateTimePipe, nextDay } from '../core/public-format';
 import { PoolAvailability, PublicPricing } from '../core/public.models';
 import { KolamComponent } from '../shell/kolam.component';
+import { LoadErrorComponent } from '../shell/load-error.component';
 
 /** docs/03 §3 landing page. */
 @Component({
   selector: 'app-home',
   standalone: true,
   imports: [RouterLink, MatIconModule, MatProgressBarModule, TranslateModule, InrPipe, CampDatePipe, IstDateTimePipe,
-    KolamComponent],
+    KolamComponent, LoadErrorComponent],
   template: `
     @if (!camp() && !error()) {
       <mat-progress-bar mode="indeterminate" />
     }
     @if (error()) {
-      <div class="page"><p class="alert" role="alert">{{ error()! | translate }}</p></div>
+      <div class="page"><app-load-error [messageKey]="error()!" (retry)="reload()" /></div>
     }
     @if (camp(); as c) {
       <section class="hero">
@@ -144,7 +145,7 @@ export class HomeComponent implements OnInit {
   readonly pricing = signal<PublicPricing | null>(null);
   readonly availability = signal<PoolAvailability[]>([]);
   readonly loadError = signal<string | null>(null);
-  readonly error = computed(() => this.loadError() ?? (this.campStore.error() ? 'errors.' + this.campStore.error() : null));
+  readonly error = computed(() => this.loadError() ?? this.campStore.error());
 
   readonly rates = computed(() => {
     const p = this.pricing();
@@ -160,6 +161,11 @@ export class HomeComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    this.loadError.set(null);
     this.campStore.load().subscribe();
     forkJoin({
       pricing: this.api.pricing(),

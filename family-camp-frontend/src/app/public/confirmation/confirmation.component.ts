@@ -1,11 +1,16 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { isConnectionError } from '../../core/api/api-error.interceptor';
+import { ApiError } from '../../core/api/api-response';
 import { BookingDraftService } from '../core/booking-draft.service';
+import { PublicApiService } from '../core/public-api.service';
+import { errorKey } from '../core/public-errors';
 import { HelpContactsComponent } from '../shell/help-contacts.component';
 import { CampDatePipe, InrPipe } from '../core/public-format';
 
@@ -13,8 +18,8 @@ import { CampDatePipe, InrPipe } from '../core/public-format';
 @Component({
   selector: 'app-confirmation',
   standalone: true,
-  imports: [RouterLink, MatCardModule, MatButtonModule, MatIconModule, TranslateModule, InrPipe, CampDatePipe,
-    HelpContactsComponent],
+  imports: [RouterLink, MatCardModule, MatButtonModule, MatIconModule, MatProgressBarModule, TranslateModule, InrPipe,
+    CampDatePipe, HelpContactsComponent],
   template: `
     <div class="page">
     @if (result(); as r) {
@@ -22,6 +27,24 @@ import { CampDatePipe, InrPipe } from '../core/public-format';
         <mat-icon class="pub-result__icon" aria-hidden="true">{{ icon() }}</mat-icon>
         <h1 class="page-title">{{ 'result.title.' + r | translate }}</h1>
         <p>{{ 'result.text.' + r | translate }}</p>
+        @if (r === 'PAYMENT_PENDING') {
+          @if (draft.verifyInterrupted()) {
+            <p class="notice notice--timer" role="status">{{ 'result.connectionLost' | translate }}</p>
+          }
+          @if (draft.lastVerify()) {
+            <div class="pub-recheck pub-no-print">
+              <button mat-flat-button class="cta" type="button" (click)="checkAgain()" [disabled]="checking()">
+                <mat-icon>refresh</mat-icon> {{ 'result.checkAgain' | translate }}
+              </button>
+              @if (checking()) {
+                <mat-progress-bar mode="indeterminate" />
+              }
+              @if (checkMessage()) {
+                <p class="form-error" role="alert">{{ checkMessage()! | translate }}</p>
+              }
+            </div>
+          }
+        }
       </section>
     } @else {
       <h1 class="page-title">{{ 'result.title.UNKNOWN' | translate }}</h1>
@@ -79,8 +102,12 @@ import { CampDatePipe, InrPipe } from '../core/public-format';
 export class ConfirmationComponent {
   readonly reference = input.required<string>();
 
-  private readonly draft = inject(BookingDraftService);
+  readonly draft = inject(BookingDraftService);
   private readonly router = inject(Router);
+  private readonly api = inject(PublicApiService);
+
+  readonly checking = signal(false);
+  readonly checkMessage = signal<string | null>(null);
 
   readonly verification = computed(() => {
     const v = this.draft.verification();
@@ -95,6 +122,32 @@ export class ConfirmationComponent {
       this.result() ?? 'PAYMENT_PENDING'
     ],
   );
+
+  /** Asks the backend again for the same payment (idempotent; never starts a new payment). */
+  checkAgain(): void {
+    const req = this.draft.lastVerify();
+    if (!req || this.checking()) {
+      return;
+    }
+    this.checking.set(true);
+    this.checkMessage.set(null);
+    this.api.verify(req).subscribe({
+      next: (v) => {
+        this.checking.set(false);
+        this.draft.verifyInterrupted.set(false);
+        this.draft.setVerification(v);
+        if (v.result === 'PAYMENT_PENDING') {
+          this.checkMessage.set('result.stillPending');
+        }
+      },
+      error: (e: unknown) => {
+        this.checking.set(false);
+        const unreachable = isConnectionError(e) || (e instanceof ApiError && e.code === 'PAYMENT_PROVIDER_UNAVAILABLE');
+        this.draft.verifyInterrupted.set(unreachable);
+        this.checkMessage.set(unreachable ? 'result.stillUnreachable' : errorKey(e));
+      },
+    });
+  }
 
   print(): void {
     window.print();

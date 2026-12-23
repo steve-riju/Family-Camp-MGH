@@ -8,6 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { isConnectionError } from '../../core/api/api-error.interceptor';
 import { ApiError } from '../../core/api/api-response';
 import { BookingDraftService } from '../core/booking-draft.service';
 import { CampStore } from '../core/camp.store';
@@ -169,20 +170,25 @@ export class PaymentComponent implements OnInit, OnDestroy {
         return;
       }
       this.verifying.set(true);
+      const verifyRequest = {
+        bookingReference: c.bookingReference,
+        razorpayOrderId: outcome.response.razorpay_order_id,
+        razorpayPaymentId: outcome.response.razorpay_payment_id,
+        razorpaySignature: outcome.response.razorpay_signature,
+      };
+      this.draft.lastVerify.set(verifyRequest);
+      this.draft.verifyInterrupted.set(false);
       this.api
-        .verify({
-          bookingReference: c.bookingReference,
-          razorpayOrderId: outcome.response.razorpay_order_id,
-          razorpayPaymentId: outcome.response.razorpay_payment_id,
-          razorpaySignature: outcome.response.razorpay_signature,
-        })
+        .verify(verifyRequest)
         .subscribe({
           next: (v) => {
             this.draft.setVerification(v);
             this.router.navigate(['/booking/confirmation', c.bookingReference]);
           },
           error: (e: unknown) => {
-            // Provider unreachable: the webhook/reconciliation will still apply the payment.
+            // Our server or Razorpay unreachable: never report failure and never start a new payment. The webhook
+            // and reconciliation still apply the payment; the confirmation page can check again.
+            this.draft.verifyInterrupted.set(isConnectionError(e) || (e instanceof ApiError && e.code === 'PAYMENT_PROVIDER_UNAVAILABLE'));
             this.draft.setVerification({
               bookingReference: c.bookingReference,
               bookingStatus: c.bookingStatus,

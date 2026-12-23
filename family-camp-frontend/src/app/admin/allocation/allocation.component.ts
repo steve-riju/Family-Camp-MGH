@@ -12,7 +12,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { Observable, Subject, debounceTime } from 'rxjs';
+import { Observable, Subject, debounceTime, Subscription } from 'rxjs';
 
 import { AdminApiService } from '../core/admin-api.service';
 import {
@@ -193,6 +193,7 @@ import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-di
   `,
 })
 export class AllocationComponent implements OnInit {
+  private inflight: Subscription | null = null;
   private readonly api = inject(AdminApiService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
@@ -221,7 +222,8 @@ export class AllocationComponent implements OnInit {
   load(page = this.page()?.page ?? 0): void {
     this.loading.set(true);
     this.error.set(null);
-    this.api.getAllocationQueue(this.filters, page, this.size).subscribe({
+    this.inflight?.unsubscribe(); // a newer filter/page wins; never show a stale response
+    this.inflight = this.api.getAllocationQueue(this.filters, page, this.size).subscribe({
       next: (p) => {
         this.page.set(p);
         this.loading.set(false);

@@ -3,7 +3,7 @@ import { ApiError } from '../../core/api/api-response';
 const KNOWN = new Set([
   'VALIDATION_ERROR', 'MOBILE_MISMATCH', 'NOT_FOUND', 'REGISTRATION_CLOSED', 'INVENTORY_UNAVAILABLE', 'HOLD_EXPIRED',
   'PAYMENT_ALREADY_PROCESSED', 'PAYMENT_AMOUNT_MISMATCH', 'RATE_LIMITED', 'PAYMENT_PROVIDER_UNAVAILABLE',
-  'DATA_CONFLICT', 'NETWORK_ERROR', 'INTERNAL_ERROR',
+  'DATA_CONFLICT', 'NETWORK_ERROR', 'INTERNAL_ERROR', 'OFFLINE', 'TIMEOUT', 'SERVICE_UNAVAILABLE', 'FORBIDDEN',
 ]);
 
 /** Translation key for an API failure (translate by code, never by the English server message). */

@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of, shareReplay, tap } from 'rxjs';
 
-import { ApiError } from '../../core/api/api-response';
 import { PublicApiService } from './public-api.service';
+import { errorKey } from './public-errors';
 import { PublicCamp } from './public.models';
 
 /** Camp settings shared by every public page; fetched once per page load. */
@@ -18,8 +18,9 @@ export class CampStore {
     if (!this.request$) {
       this.request$ = this.api.camp().pipe(
         tap((c) => this.camp.set(c)),
-        catchError((e: ApiError) => {
-          this.error.set(e.code);
+        tap(() => this.error.set(null)),
+        catchError((e: unknown) => {
+          this.error.set(errorKey(e)); // translation key
           this.request$ = null;
           return of(null);
         }),

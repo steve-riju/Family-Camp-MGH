@@ -232,7 +232,11 @@
     "saveReference": "No email was given. Please save or print this page and keep your booking reference.",
     "print": "Print / save receipt",
     "tryAgain": "Try payment again",
-    "newBooking": "Start a new booking"
+    "newBooking": "Start a new booking",
+    "connectionLost": "We lost the connection while confirming your payment. Your payment may still have gone through. Do not pay again: check the status below or use “Find my booking”.",
+    "checkAgain": "Check payment status",
+    "stillPending": "Razorpay has not confirmed this payment yet. Please check again in a few minutes. Do not pay again.",
+    "stillUnreachable": "We still can't reach the server. Please check your connection and try again. Do not pay again."
   },
   "lookup": {
     "title": "Find my booking",
@@ -257,9 +261,14 @@
     "RATE_LIMITED": "Too many attempts. Please wait a minute and try again.",
     "PAYMENT_PROVIDER_UNAVAILABLE": "The payment service is not responding. Please try again shortly.",
     "DATA_CONFLICT": "Your payment is being prepared. Please try again in a moment.",
-    "NETWORK_ERROR": "Unable to reach the server. Check your internet connection.",
-    "INTERNAL_ERROR": "Something went wrong. Please try again.",
-    "UNKNOWN_ERROR": "Something went wrong. Please try again."
+    "NETWORK_ERROR": "We're unable to connect to the booking server right now. Please check your internet connection and try again.",
+    "INTERNAL_ERROR": "Something went wrong while processing your request. Please try again later. If the problem continues, contact the camp organising team.",
+    "UNKNOWN_ERROR": "Something went wrong. Please try again.",
+    "OFFLINE": "Your internet connection appears to be unavailable. Please reconnect and try again.",
+    "TIMEOUT": "The server is taking longer than expected to respond. Please try again.",
+    "SERVICE_UNAVAILABLE": "The booking server is temporarily unavailable. Please try again in a few minutes.",
+    "FORBIDDEN": "This action is not allowed.",
+    "retry": "Try again"
   },
   "legal": {
     "privacyTitle": "Privacy notice",

@@ -1,7 +1,8 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
+import { RETRY_SAFE } from '../../core/api/api-error.interceptor';
 import { ApiResponse } from '../../core/api/api-response';
 import {
   BookingRequest,
@@ -20,17 +21,19 @@ import {
 export class PublicApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/public';
+  /** Reference data only: retried automatically if the server could not be reached. Never bookings or payments. */
+  private readonly safeRead = { context: new HttpContext().set(RETRY_SAFE, true) };
 
   camp(): Observable<PublicCamp> {
-    return this.http.get<ApiResponse<PublicCamp>>(`${this.base}/camp`).pipe(map(unwrap));
+    return this.http.get<ApiResponse<PublicCamp>>(`${this.base}/camp`, this.safeRead).pipe(map(unwrap));
   }
 
   pricing(): Observable<PublicPricing> {
-    return this.http.get<ApiResponse<PublicPricing>>(`${this.base}/pricing`).pipe(map(unwrap));
+    return this.http.get<ApiResponse<PublicPricing>>(`${this.base}/pricing`, this.safeRead).pipe(map(unwrap));
   }
 
   availability(): Observable<PoolAvailability[]> {
-    return this.http.get<ApiResponse<PoolAvailability[]>>(`${this.base}/availability`).pipe(map(unwrap));
+    return this.http.get<ApiResponse<PoolAvailability[]>>(`${this.base}/availability`, this.safeRead).pipe(map(unwrap));
   }
 
   quote(req: BookingRequest): Observable<Quote> {

@@ -84,7 +84,7 @@ describe('adminSessionInterceptor', () => {
     expect(connection.down()).toBeTrue();
     expect(ended).toEqual([]);
     http.get('/api/v1/admin/bookings').subscribe({ error: () => undefined });
-    backend.expectOne('/api/v1/admin/bookings').flush(fail('INTERNAL_ERROR'), { status: 503, statusText: 'Unavailable' });
+    backend.expectOne('/api/v1/admin/bookings').flush('<html>gateway</html>', { status: 503, statusText: 'Unavailable' });
     expect(connection.down()).toBeTrue();
     http.get('/api/v1/admin/bookings').subscribe();
     backend.expectOne('/api/v1/admin/bookings').flush({ success: true, data: {} });
