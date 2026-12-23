@@ -7,7 +7,7 @@ import { AdminAuthService } from './admin-auth.service';
 describe('AdminAuthService', () => {
   let service: AdminAuthService;
   let http: HttpTestingController;
-  const me = { id: 1, username: 'admin', displayName: 'Admin' };
+  const me = { id: 1, username: 'admin', displayName: 'Admin', usingInitialPassword: false };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
@@ -38,6 +38,21 @@ describe('AdminAuthService', () => {
     );
     expect(result).toBeNull();
     expect(service.isAuthenticated()).toBeFalse();
+  });
+
+  it('me() rethrows connection failures instead of treating them as signed out', () => {
+    let failed = false;
+    service.me().subscribe({ error: () => (failed = true) });
+    http.expectOne('/api/v1/admin/auth/me').error(new ProgressEvent('error'));
+    expect(failed).toBeTrue();
+  });
+
+  it('changePassword posts the three fields and refreshes the admin', () => {
+    service.changePassword({ currentPassword: 'a', newPassword: 'bbbbbbbb', confirmPassword: 'bbbbbbbb' }).subscribe();
+    const req = http.expectOne({ method: 'POST', url: '/api/v1/admin/auth/password' });
+    expect(req.request.body).toEqual({ currentPassword: 'a', newPassword: 'bbbbbbbb', confirmPassword: 'bbbbbbbb' });
+    req.flush({ success: true, data: { ...me, usingInitialPassword: false } });
+    expect(service.admin()?.usingInitialPassword).toBeFalse();
   });
 
   it('logout clears the local session even if the call fails', () => {

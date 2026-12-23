@@ -5,12 +5,15 @@ import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 
 import { AdminAuthService } from '../core/admin-auth.service';
+import { AdminConnectionService } from '../core/admin-connection.service';
+import { SessionTimeoutService } from '../core/session-timeout.service';
 import { NotificationCountsService } from '../core/notification-counts.service';
 
 /** Responsive admin layout: side navigation on wide screens, slide-over drawer on phones. */
@@ -27,6 +30,7 @@ import { NotificationCountsService } from '../core/notification-counts.service';
     MatIconModule,
     MatButtonModule,
     MatBadgeModule,
+    MatMenuModule,
   ],
   template: `
     <mat-sidenav-container class="admin-shell">
@@ -57,11 +61,29 @@ import { NotificationCountsService } from '../core/notification-counts.service';
             [matBadge]="counts.counts().unread" [matBadgeHidden]="!counts.counts().unread" matBadgeColor="warn" matBadgeSize="small">
             <mat-icon>notifications</mat-icon>
           </a>
-          <span class="admin-shell__user">{{ auth.admin()?.displayName }}</span>
-          <button mat-icon-button type="button" aria-label="Sign out" (click)="logout()">
-            <mat-icon>logout</mat-icon>
+          <button mat-button type="button" class="admin-shell__user" [matMenuTriggerFor]="account"
+            [attr.aria-label]="'Account menu for ' + (auth.admin()?.displayName ?? '')">
+            <mat-icon>account_circle</mat-icon>
+            <span class="admin-shell__user-name">{{ auth.admin()?.displayName }}</span>
           </button>
+          <mat-menu #account="matMenu" xPosition="before">
+            <a mat-menu-item routerLink="/admin/account"><mat-icon>key</mat-icon><span>Profile and password</span></a>
+            <button mat-menu-item type="button" (click)="logout()"><mat-icon>logout</mat-icon><span>Sign out</span></button>
+          </mat-menu>
         </mat-toolbar>
+        @if (connection.down()) {
+          <div class="admin-banner admin-banner--offline" role="alert">
+            <mat-icon aria-hidden="true">cloud_off</mat-icon>
+            <span>We can't reach the server right now. Your session is still active; check your connection and try again.</span>
+          </div>
+        }
+        @if (auth.admin()?.usingInitialPassword) {
+          <div class="admin-banner admin-banner--key" role="status">
+            <mat-icon aria-hidden="true">key</mat-icon>
+            <span>You're signed in with the shared initial password. Set your own so nobody else can use this account.</span>
+            <a mat-stroked-button routerLink="/admin/account">Change password</a>
+          </div>
+        }
         <main class="admin-page">
           <router-outlet />
         </main>
@@ -72,7 +94,8 @@ import { NotificationCountsService } from '../core/notification-counts.service';
 export class AdminShellComponent {
   readonly auth = inject(AdminAuthService);
   readonly counts = inject(NotificationCountsService);
-  private readonly router = inject(Router);
+  readonly connection = inject(AdminConnectionService);
+  private readonly session = inject(SessionTimeoutService);
 
   readonly isHandset = toSignal(
     inject(BreakpointObserver)
@@ -94,10 +117,13 @@ export class AdminShellComponent {
     { path: '/admin/pricing', icon: 'payments', label: 'Pricing' },
     { path: '/admin/accommodation', icon: 'apartment', label: 'Buildings & rooms' },
     { path: '/admin/inventory', icon: 'inventory_2', label: 'Inventory' },
+    { path: '/admin/admins', icon: 'manage_accounts', label: 'Administrators' },
   ];
 
   constructor() {
-    this.counts.start(inject(DestroyRef));
+    const destroyRef = inject(DestroyRef);
+    this.counts.start(destroyRef);
+    this.session.start(destroyRef);
   }
 
   closeOnHandset(drawer: MatSidenav): void {
@@ -107,6 +133,6 @@ export class AdminShellComponent {
   }
 
   logout(): void {
-    this.auth.logout().subscribe(() => void this.router.navigate(['/admin/login']));
+    this.session.signOut('signed-out');
   }
 }

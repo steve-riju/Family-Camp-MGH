@@ -52,14 +52,14 @@ describe('AdminLoginComponent', () => {
 
   it('returns to the requested admin page after sign-in', () => {
     setup('/admin/pricing');
-    auth.login.and.returnValue(of({ id: 1, username: 'admin', displayName: 'Admin' }));
+    auth.login.and.returnValue(of({ id: 1, username: 'admin', displayName: 'Admin', usingInitialPassword: false }));
     submit();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/admin/pricing');
   });
 
   it('never redirects outside the admin area', () => {
     setup('https://evil.example/phish');
-    auth.login.and.returnValue(of({ id: 1, username: 'admin', displayName: 'Admin' }));
+    auth.login.and.returnValue(of({ id: 1, username: 'admin', displayName: 'Admin', usingInitialPassword: false }));
     submit();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/admin');
   });

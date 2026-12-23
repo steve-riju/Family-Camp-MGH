@@ -47,6 +47,8 @@ import {
   RegistrationWindowUpdate,
   Room,
   RoomInput,
+  AdminAccount,
+  CreateAdminRequest,
 } from './admin.models';
 
 /** Typed client for /api/v1/admin. The backend enforces every rule; this only transports. */
@@ -56,6 +58,20 @@ export class AdminApiService {
   private readonly base = `${environment.apiBaseUrl}/admin`;
 
   // dashboard
+  getAdmins(): Observable<AdminAccount[]> {
+    return this.unwrap(this.http.get<ApiResponse<AdminAccount[]>>(`${this.base}/admins`));
+  }
+
+  createAdmin(body: CreateAdminRequest): Observable<AdminAccount> {
+    return this.unwrap(this.http.post<ApiResponse<AdminAccount>>(`${this.base}/admins`, body));
+  }
+
+  disableAdmin(id: number, version: number, reason: string | null): Observable<AdminAccount> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AdminAccount>>(`${this.base}/admins/${id}/disable`, { version, reason }),
+    );
+  }
+
   getDashboardSummary(): Observable<DashboardSummary> {
     return this.get<DashboardSummary>('/dashboard/summary');
   }

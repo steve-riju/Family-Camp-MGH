@@ -28,7 +28,7 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
             cors = new Cors(List.of());
         }
         if (security == null) {
-            security = new Security(null, 0, null, null);
+            security = new Security(null, 0, null, null, null, null);
         }
         if (bootstrapAdmin == null) {
             bootstrapAdmin = new BootstrapAdmin(null, null, null);
@@ -127,9 +127,18 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
      * @param maxFailedLogins  consecutive failures before a temporary lock (approved: 5)
      * @param lockoutDuration  temporary lock length (approved: 15 minutes)
      * @param secureCookies    Secure flag on the CSRF cookie (false only for local http dev)
+     * @param sessionIdleTimeout admin inactivity before the "session about to expire" warning (15 minutes)
+     * @param sessionIdleGrace   time after the warning before the session ends (2 minutes)
      */
-    public record Security(String hashKey, int maxFailedLogins, Duration lockoutDuration, Boolean secureCookies) {
+    public record Security(String hashKey, int maxFailedLogins, Duration lockoutDuration, Boolean secureCookies,
+            Duration sessionIdleTimeout, Duration sessionIdleGrace) {
         public Security {
+            if (sessionIdleTimeout == null) {
+                sessionIdleTimeout = Duration.ofMinutes(15);
+            }
+            if (sessionIdleGrace == null) {
+                sessionIdleGrace = Duration.ofMinutes(2);
+            }
             if (secureCookies == null) {
                 secureCookies = Boolean.TRUE;
             }
@@ -142,8 +151,16 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
         }
     }
 
-    /** @param username blank = bootstrap disabled; never logged together with the password */
+    /**
+     * @param username blank = bootstrap disabled; never logged together with the password
+     * @param password also the shared initial password of admins created in the portal (hashed server-side,
+     *                 never sent to the browser); each admin then changes their own
+     */
     public record BootstrapAdmin(String username, String password, String displayName) {
+        public boolean hasInitialPassword() {
+            return password != null && !password.isBlank();
+        }
+
         public boolean configured() {
             return username != null && !username.isBlank() && password != null && !password.isBlank();
         }

@@ -48,7 +48,8 @@ public class AdminTestSupport {
     }
 
     public static RequestPostProcessor as(AdminUser admin) {
-        AdminPrincipal principal = new AdminPrincipal(admin.getId(), admin.getUsername(), admin.getDisplayName());
+        AdminPrincipal principal = new AdminPrincipal(admin.getId(), admin.getUsername(), admin.getDisplayName(),
+                admin.getPasswordChangedAt(), false);
         return authentication(UsernamePasswordAuthenticationToken.authenticated(principal, null,
                 List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
     }

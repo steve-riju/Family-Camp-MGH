@@ -4,6 +4,9 @@ package com.family.camp.audit;
 public final class AuditAction {
 
     public static final String ADMIN_BOOTSTRAPPED = "ADMIN_BOOTSTRAPPED";
+    public static final String ADMIN_CREATED = "ADMIN_CREATED";
+    public static final String ADMIN_DISABLED = "ADMIN_DISABLED";
+    public static final String ADMIN_PASSWORD_CHANGED = "ADMIN_PASSWORD_CHANGED";
     public static final String EVENT_SETTINGS_CHANGED = "EVENT_SETTINGS_CHANGED";
     public static final String REGISTRATION_WINDOW_CHANGED = "REGISTRATION_WINDOW_CHANGED";
     public static final String REGISTRATION_MODE_CHANGED = "REGISTRATION_MODE_CHANGED";

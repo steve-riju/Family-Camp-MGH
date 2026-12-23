@@ -52,7 +52,9 @@ body { margin: 0; font-family: var(--font-body); color: var(--ink); background: 
 .admin-shell__brand { padding: 16px; font-weight: 500; font-size: 1.05rem; }
 .admin-shell__toolbar { position: sticky; top: 0; z-index: 2; }
 .admin-shell__title { margin-left: 4px; }
-.admin-shell__user { font-size: 0.875rem; margin-right: 4px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-shell__user.mat-mdc-button { color: inherit; font-size: 0.875rem; max-width: 40vw; }
+.admin-shell__user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 599.98px) { .admin-shell__user-name { display: none; } }
 .active-link { background: rgba(0, 0, 0, 0.06); }
 
 .admin-page { padding: 12px; max-width: 1100px; margin: 0 auto; box-sizing: border-box; }
@@ -670,3 +672,72 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
   .ps-table td.ps-booking { grid-column: 2; grid-row: 1; text-align: right; }
   .ps-table td.ps-church, .ps-table td[data-label] { grid-column: 1 / -1; }
 }
+
+/* ---------------------------------------------------------------- admin accounts, session, connection */
+.admin-login__notice { margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; background: var(--leaf-tint); color: var(--leaf-deep); font-size: 0.92rem; }
+.admin-login__notice--warn { background: #fbf0d6; color: #6b4a00; }
+.admin-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; font-size: 0.92rem; border-bottom: 1px solid var(--line); }
+.admin-banner > span { flex: 1 1 240px; }
+.admin-banner--offline { background: #f6e3e1; color: #7a1c16; }
+.admin-banner--key { background: #fbf0d6; color: #5c4000; }
+.conn-card { background: #fff; border-radius: 16px; padding: 28px 24px; text-align: center; border: 1px solid var(--line); }
+.conn-card__icon { font-size: 44px; width: 44px; height: 44px; color: var(--kumkum); }
+.conn-card__title { font: 700 1.4rem var(--font-display); color: var(--ink); margin: 8px 0; }
+
+.sess.mat-mdc-dialog-content { text-align: center; }
+.sess__title.mat-mdc-dialog-title { font-family: var(--font-display); text-align: center; }
+.sess__clock { position: relative; width: 88px; height: 88px; margin: 4px auto 12px; }
+.sess__clock svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.sess__track { fill: none; stroke: var(--leaf-tint); stroke-width: 5; }
+.sess__arc { fill: none; stroke: var(--turmeric); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 176; transition: stroke-dashoffset 1s linear; }
+.sess__time { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.35rem var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); }
+.sess__msg { margin: 0; }
+.sess__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.sess__actions.mat-mdc-dialog-actions { justify-content: center; gap: 8px; padding-bottom: 20px; }
+@media (prefers-reduced-motion: reduce) { .sess__arc { transition: none; } }
+
+.acc { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 840px) { .acc { grid-template-columns: 300px minmax(0, 1fr); } }
+.acc-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.acc-card--who { display: grid; justify-items: start; gap: 10px; }
+.acc-avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--leaf); color: #fff; font: 700 1.25rem var(--font-display); flex: none; }
+.acc-avatar--sm { width: 40px; height: 40px; font-size: 0.95rem; }
+.acc-avatar--off { background: var(--line); color: var(--ink-soft); }
+.acc-name { margin: 0; font: 700 1.2rem var(--font-display); color: var(--ink); }
+.acc-card--who p { margin: 0; }
+.acc-flag { display: flex; align-items: center; gap: 6px; color: #6b4a00; font-weight: 500; font-size: 0.9rem; }
+.acc-title { margin: 0; font: 700 1.2rem var(--font-display); color: var(--leaf-deep); }
+.acc-sub { margin: 4px 0 14px; }
+.acc-card form { display: grid; gap: 4px; max-width: 460px; }
+.acc-show.mat-mdc-button { justify-self: start; }
+.acc-done { display: flex; align-items: center; gap: 6px; color: var(--leaf); font-weight: 500; }
+.acc-actions { margin-top: 8px; }
+
+.am-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.am-lede { margin: 0 0 12px; max-width: 64ch; }
+.am-sub { font: 600 1rem var(--font-display); color: var(--ink-soft); margin: 20px 0 8px; }
+.am-list { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.am-list--off { background: #fafbfa; }
+.am-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.am-row:last-child { border-bottom: 0; }
+.am-who { display: grid; min-width: 0; }
+.am-who > * { overflow: hidden; text-overflow: ellipsis; }
+.am-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.85rem; }
+.am-actions { grid-column: 3; grid-row: 1; }
+@media (min-width: 840px) {
+  .am-row { grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr) auto; }
+  .am-meta { grid-column: 3; }
+  .am-actions { grid-column: 4; }
+}
+.am-you { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--leaf-tint); color: var(--leaf-deep); font-size: 0.75rem; font-weight: 600; vertical-align: 2px; }
+.am-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: #eef1ef; color: var(--ink-soft); font-size: 0.78rem; font-weight: 600; }
+.am-chip mat-icon { font-size: 15px; width: 15px; height: 15px; }
+.am-chip--key { background: #fbf0d6; color: #6b4a00; }
+.am-remove.mat-mdc-outlined-button { color: var(--kumkum); }
+.am-keynote { display: flex; gap: 10px; padding: 12px; border-radius: 12px; background: var(--leaf-tint); color: var(--ink); font-size: 0.9rem; margin-top: 8px; }
+.am-keynote mat-icon { color: var(--leaf); flex: none; }
+.am-keynote p { margin: 4px 0 0; }
+.am-target { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #f6e3e1; margin-bottom: 8px; }
+.am-target > div { display: grid; }
+.am-effects { margin: 8px 0 16px; padding-left: 20px; }
+.am-effects li { margin: 2px 0; }

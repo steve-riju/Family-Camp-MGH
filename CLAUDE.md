@@ -28,13 +28,13 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
 - Security: deny by default. `/api/v1/public/**` and `/api/v1/webhooks/**` open (CSRF-exempt, cookie-less). `/api/v1/admin/**` = ROLE_ADMIN via server-side session (A10) + SPA CSRF (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header); only `/admin/auth/csrf` and `/admin/auth/login` are anonymous.
 - Admin changes: client sends the `version` it read (stale → `CONCURRENT_MODIFICATION`); sensitive changes write `audit.AuditService.recordAdmin` with before/after; reasons mandatory where docs require.
-- Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `BOOTSTRAP_ADMIN_USERNAME`/`BOOTSTRAP_ADMIN_PASSWORD` (min 8 chars; first admin only if none exists; remove after), `SECURE_COOKIES` (default true).
+- Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `BOOTSTRAP_ADMIN_USERNAME`/`BOOTSTRAP_ADMIN_PASSWORD` (min 8 chars; creates the first admin only if none exists; the password is also the shared initial password of admins added in the portal, so keep it set), `SECURE_COOKIES` (default true).
 - Profiles: `dev` (CORS localhost:4200, Swagger on). No profile = safe defaults.
 
 ## Frontend conventions
 - API base `/api/v1` (dev proxy → localhost:8080 via `proxy.conf.json`). All HTTP errors become `core/api/ApiError` (translate by `code`).
 - i18n via ngx-translate, files in `public/i18n/{en,ta}.json`; `LanguageService` persists choice per session. Admin portal English-only (plain English in templates, no translation keys).
-- Admin area: `src/app/admin/` lazy at `/admin` (`admin.routes.ts`); `core/` has `AdminApiService`, `AdminAuthService` (fetches `/admin/auth/csrf` before login), UX-only `adminAuthGuard`, `adminSessionInterceptor` (401 → login; registered before `apiErrorInterceptor`), `format.ts` (paise/IST helpers, `applyServerErrors`). Send the `version` you loaded with every update. Shared admin styles live in `styles.scss` (component style budget 2 kB). IST times use string helpers, never the browser zone.
+- Admin area: `src/app/admin/` lazy at `/admin` (`admin.routes.ts`); `core/` has `AdminApiService`, `AdminAuthService` (fetches `/admin/auth/csrf` before login), UX-only `adminAuthGuard`, `adminSessionInterceptor` (activity/401/offline → `AdminSessionEvents`, consumed by lazy `SessionTimeoutService`; keep dialog code out of the initial bundle; registered before `apiErrorInterceptor`), `format.ts` (paise/IST helpers, `applyServerErrors`). Send the `version` you loaded with every update. Shared admin styles live in `styles.scss` (component style budget 2 kB). IST times use string helpers, never the browser zone.
 - Render backend-calculated totals/availability; never compute authoritative prices client-side.
 
 ## Commands
@@ -69,7 +69,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 23. Pricing publish-lock is permanent: no unlock; every price mutation after lock → `PRICING_LOCKED`. Inventory stays editable after lock.
 24. A6 (revised 22 Dec 2026): `CLOSED_PERMANENTLY` can be reopened by an admin (reason, audited); while closed, pause and window changes are refused until reopened.
 25. Event and terms settings stay editable after launch (the pricing lock applies to prices only).
-26. V1 sessions: logout and session expiry are sufficient; disabling an admin takes effect at next login.
+26. Admin sessions (revised 23 Dec 2026): 15 min idle → 2-min warning → session ends, enforced by `security.AdminSessionFilter` (idle calls get `ADMIN_SESSION_IDLE`; only extend/logout allowed). Disabling an admin or changing a password ends that admin's other sessions on their next request (`ADMIN_SESSION_REVOKED`). Admins added in the portal start with `BOOTSTRAP_ADMIN_PASSWORD`; changing it is optional (banner, not forced). Password min 8, not the current or shared initial one. "Remove" = disable (never delete); not yourself, never the last active admin.
 27. Payments: Razorpay **test mode** first (env `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`); live keys later.
 28. Mobile numbers (primary, alternative, lookup): Indian mobiles only — 10 digits starting 6–9; accept +91/0/spaces, store `+91XXXXXXXXXX`.
 29. A11 lookup shows CONFIRMED, PAYMENT_REVIEW ("payment received – under review"), CANCELLED; never unpaid. A13 bounds: age 0–120, name ≤100, church ≤150, place ≤100. A15 hold = 5 min via env. Booking reference format `FC27-XXXXXX`.

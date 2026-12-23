@@ -10,6 +10,12 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () => import('./login/admin-login.component').then((m) => m.AdminLoginComponent),
   },
   {
+    path: 'unavailable',
+    title: 'Server unavailable',
+    loadComponent: () =>
+      import('./connection/admin-unavailable.component').then((m) => m.AdminUnavailableComponent),
+  },
+  {
     path: '',
     canActivate: [adminAuthGuard],
     loadComponent: () => import('./shell/admin-shell.component').then((m) => m.AdminShellComponent),
@@ -90,6 +96,16 @@ export const ADMIN_ROUTES: Routes = [
         path: 'accommodation',
         title: 'Buildings & rooms',
         loadComponent: () => import('./accommodation/accommodation.component').then((m) => m.AccommodationComponent),
+      },
+      {
+        path: 'account',
+        title: 'Profile and password',
+        loadComponent: () => import('./account/account.component').then((m) => m.AccountComponent),
+      },
+      {
+        path: 'admins',
+        title: 'Administrators',
+        loadComponent: () => import('./admins/admins.component').then((m) => m.AdminsComponent),
       },
       {
         path: 'inventory',

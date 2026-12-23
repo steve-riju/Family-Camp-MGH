@@ -3,6 +3,7 @@ package com.family.camp.security;
 import java.io.IOException;
 import java.util.List;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -12,6 +13,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
@@ -24,6 +26,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.family.camp.admin.AdminUserRepository;
 import com.family.camp.common.exception.ErrorCode;
 import com.family.camp.common.response.ApiResponse;
 import com.family.camp.common.web.RequestIdFilter;
@@ -52,8 +55,15 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
-            CsrfTokenRepository csrfTokenRepository, SecurityContextRepository securityContextRepository)
+            CsrfTokenRepository csrfTokenRepository, SecurityContextRepository securityContextRepository,
+            ObjectProvider<AdminSessionPolicy> sessionPolicy, ObjectProvider<AdminUserRepository> adminUsers)
             throws Exception {
+        // Absent only in MVC slice tests (no JPA); the full application always has both.
+        AdminSessionPolicy policy = sessionPolicy.getIfAvailable();
+        AdminUserRepository admins = adminUsers.getIfAvailable();
+        if (policy != null && admins != null) {
+            http.addFilterBefore(new AdminSessionFilter(policy, admins, objectMapper), AuthorizationFilter.class);
+        }
         http
             .cors(cors -> { })
             .csrf(csrf -> csrf.spa()
@@ -128,7 +138,7 @@ public class SecurityConfig {
         return source;
     }
 
-    private static void writeError(HttpServletResponse res, ObjectMapper mapper, ErrorCode code) throws IOException {
+    static void writeError(HttpServletResponse res, ObjectMapper mapper, ErrorCode code) throws IOException {
         res.setStatus(code.status().value());
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");

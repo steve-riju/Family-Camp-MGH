@@ -83,7 +83,23 @@ public class AdminUser {
 		this.passwordHash = passwordHash;
 		this.role = Role.ADMIN;
 		this.status = Status.ACTIVE;
-		this.passwordChangedAt = now;
+		this.passwordChangedAt = now.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+	}
+
+	public void changePassword(String newHash, Instant now) {
+		this.passwordHash = newHash;
+		// DATETIME(3): keep millisecond precision so the session stamp matches what is stored
+		this.passwordChangedAt = now.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+		this.failedLoginCount = 0;
+		this.lockedUntil = null;
+	}
+
+	public void disable() {
+		this.status = Status.DISABLED;
+	}
+
+	public void setEmail(String email) {
+		this.email = email;
 	}
 
 	public boolean isLockedAt(Instant now) {

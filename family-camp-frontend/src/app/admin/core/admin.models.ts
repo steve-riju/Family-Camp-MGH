@@ -4,6 +4,38 @@ export interface AdminMe {
   id: number;
   username: string;
   displayName: string;
+  /** Still signed in with the shared initial password (warning only). */
+  usingInitialPassword: boolean;
+}
+
+/** Server view of the inactivity window (backend-authoritative). */
+export interface SessionInfo {
+  admin: AdminMe;
+  state: 'ACTIVE' | 'IDLE_WARNING';
+  warningAt: string;
+  expiresAt: string;
+  serverTime: string;
+  idleTimeoutSeconds: number;
+  graceSeconds: number;
+}
+
+export interface AdminAccount {
+  id: number;
+  username: string;
+  displayName: string;
+  email: string | null;
+  status: 'ACTIVE' | 'DISABLED';
+  usingInitialPassword: boolean;
+  you: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface CreateAdminRequest {
+  displayName: string;
+  username: string;
+  email: string | null;
 }
 
 export type RegistrationMode = 'SCHEDULED' | 'PAUSED' | 'CLOSED_PERMANENTLY';

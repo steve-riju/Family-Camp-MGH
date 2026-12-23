@@ -5,7 +5,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,8 +27,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -38,7 +35,6 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import com.family.camp.common.ratelimit.RateLimiter;
 import com.family.camp.payment.RazorpayGateway;
 import com.family.camp.payment.RazorpayGateway.ProviderPayment;
-import com.family.camp.security.AdminPrincipal;
 import com.family.camp.support.BookingDbSupport;
 
 import tools.jackson.databind.JsonNode;
@@ -78,10 +74,15 @@ class AdminDashboardTest {
         db.restore();
     }
 
-    /** Read-only endpoint: no audit row, so a principal without a persisted admin is enough. */
-    static RequestPostProcessor admin() {
-        return authentication(UsernamePasswordAuthenticationToken.authenticated(
-                new AdminPrincipal(1L, "dash", "Dashboard Test"), null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+    @Autowired com.family.camp.support.AdminTestSupport admins;
+    com.family.camp.admin.AdminUser dashAdmin;
+
+    /** The session filter checks every admin request against a persisted, active account. */
+    RequestPostProcessor admin() {
+        if (dashAdmin == null) {
+            dashAdmin = admins.createAdmin("dash_" + System.nanoTime() % 1_000_000_000L);
+        }
+        return com.family.camp.support.AdminTestSupport.as(dashAdmin);
     }
 
     /** Adult BED both nights + child MAT (women's dorm) on the 15th; payable 60000 paise. */

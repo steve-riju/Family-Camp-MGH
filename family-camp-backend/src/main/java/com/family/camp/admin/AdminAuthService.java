@@ -28,16 +28,18 @@ public class AdminAuthService {
     private final SecurityEventService securityEvents;
     private final AppProperties props;
     private final Clock clock;
+    private final AdminAccountService accounts;
     /** Compared against when the username does not exist, so timing does not reveal valid usernames. */
     private final String dummyHash;
 
     public AdminAuthService(AdminUserRepository repository, PasswordEncoder passwordEncoder,
-            SecurityEventService securityEvents, AppProperties props, Clock clock) {
+            SecurityEventService securityEvents, AppProperties props, Clock clock, AdminAccountService accounts) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.securityEvents = securityEvents;
         this.props = props;
         this.clock = clock;
+        this.accounts = accounts;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -70,6 +72,7 @@ public class AdminAuthService {
         }
         admin.recordSuccessfulLogin(now);
         securityEvents.record(SecurityEvent.Type.ADMIN_LOGIN_SUCCEEDED, username, null);
-        return Optional.of(new AdminPrincipal(admin.getId(), admin.getUsername(), admin.getDisplayName()));
+        return Optional.of(new AdminPrincipal(admin.getId(), admin.getUsername(), admin.getDisplayName(),
+                admin.getPasswordChangedAt(), accounts.usesInitialPassword(admin)));
     }
 }

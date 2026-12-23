@@ -9,6 +9,19 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { ApiError } from '../../core/api/api-response';
 import { AdminAuthService } from '../core/admin-auth.service';
+import { SessionTimeoutService } from '../core/session-timeout.service';
+
+/** Shown above the form when the admin was sent here by a session event. */
+const REASONS: Record<string, { tone: 'info' | 'warn'; text: string }> = {
+  idle: { tone: 'warn', text: 'You were signed out after a period of inactivity. Please sign in again to continue.' },
+  expired: { tone: 'warn', text: 'Your session has expired. Please log in again.' },
+  revoked: {
+    tone: 'warn',
+    text: 'Your session has ended because your account changed (password changed elsewhere or access removed). Please sign in again.',
+  },
+  ended: { tone: 'info', text: 'Your session has ended. You have been signed out.' },
+  'signed-out': { tone: 'info', text: 'You have been signed out.' },
+};
 
 @Component({
   selector: 'app-admin-login',
@@ -19,6 +32,9 @@ import { AdminAuthService } from '../core/admin-auth.service';
       <mat-card class="admin-login__card">
         @if (busy()) {
           <mat-progress-bar mode="indeterminate" />
+        }
+        @if (notice(); as n) {
+          <p class="admin-login__notice" [class.admin-login__notice--warn]="n.tone === 'warn'" role="status">{{ n.text }}</p>
         }
         <mat-card-header>
           <mat-card-title>Family Camp admin</mat-card-title>
@@ -53,6 +69,11 @@ export class AdminLoginComponent {
   private readonly auth = inject(AdminAuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly session = inject(SessionTimeoutService);
+
+  readonly notice = signal<{ tone: 'info' | 'warn'; text: string } | null>(
+    REASONS[this.route.snapshot.queryParamMap.get('reason') ?? ''] ?? null,
+  );
 
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -71,12 +92,18 @@ export class AdminLoginComponent {
     this.auth.login(username.trim(), password).subscribe({
       next: () => {
         this.busy.set(false);
+        this.session.reset();
         void this.router.navigateByUrl(this.safeReturnUrl());
       },
       error: (err: unknown) => {
         this.busy.set(false);
         this.form.controls.password.reset();
-        this.error.set(err instanceof ApiError ? err.message : 'Sign-in failed.');
+        this.notice.set(null);
+        this.error.set(
+          err instanceof ApiError && (err.status === 0 || err.status >= 502)
+            ? "We're unable to connect to the server right now. Please check your internet connection and try again."
+            : err instanceof ApiError ? err.message : 'Sign-in failed.',
+        );
       },
     });
   }
