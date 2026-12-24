@@ -126,6 +126,11 @@ class BackupFlowTest {
             .contains("INSERT INTO `flyway_schema_history`").contains("INSERT INTO `camp_settings`")
             .contains("VIEW `v_booking_financials`").doesNotContain("DEFINER=")
             .contains("SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS");
+        // Generated columns are computed by MySQL on restore and must not be inserted (found by the restore drill)
+        assertThat(insertHeader(full, "inventory_pool")).contains("`total_quantity`").doesNotContain("`available_quantity`")
+            .contains("`updated_at`"); // DEFAULT CURRENT_TIMESTAMP columns are real data and must be kept
+        assertThat(insertHeader(full, "pricing_version")).contains("`status`").doesNotContain("`locked_flag`").contains("`created_at`");
+        assertThat(full).contains("`available_quantity` int GENERATED ALWAYS AS");
         assertThat(full.indexOf("CREATE TABLE `room`")).isLessThan(full.indexOf("VIEW `v_room_occupancy`"));
         assertThat(files).containsKeys("tables/booking.sql", "tables/admin_user.sql", "views.sql", "manifest.json", "README.txt");
         assertThat(files.get("tables/camp_settings.sql")).contains("INSERT INTO `camp_settings`").doesNotContain("`booking`");
@@ -153,6 +158,13 @@ class BackupFlowTest {
         mvc.perform(post("/api/v1/admin/backup").with(AdminTestSupport.as(owner))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"x\"}"))
             .andExpect(status().isForbidden());
+    }
+
+    /** The column list of the first INSERT for a table. */
+    private static String insertHeader(String sql, String table) {
+        int i = sql.indexOf("INSERT INTO `" + table + "` (");
+        assertThat(i).as("rows of " + table).isNotNegative();
+        return sql.substring(i, sql.indexOf(") VALUES", i));
     }
 
     private static Map<String, String> unzip(byte[] zip) throws Exception {

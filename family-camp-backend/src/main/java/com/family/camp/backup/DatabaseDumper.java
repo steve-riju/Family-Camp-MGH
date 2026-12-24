@@ -200,10 +200,17 @@ public class DatabaseDumper {
         out.write("DROP TABLE IF EXISTS " + quoteIdent(table) + ";\n");
         out.write(create + ";\n\n");
 
+        // Generated columns are computed by MySQL and refused in INSERTs, so they are left out (as mysqldump does).
+        List<String> columns = insertableColumns(con, table);
         long rows = 0;
+        if (columns.isEmpty()) {
+            return rows;
+        }
+        String select = "SELECT " + String.join(", ", columns.stream().map(DatabaseDumper::quoteIdent).toList())
+                + " FROM " + quoteIdent(table);
         try (Statement st = con.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
             st.setFetchSize(Integer.MIN_VALUE); // MySQL Connector/J: stream rows instead of buffering the table
-            try (ResultSet rs = st.executeQuery("SELECT * FROM " + quoteIdent(table))) {
+            try (ResultSet rs = st.executeQuery(select)) {
                 ResultSetMetaData md = rs.getMetaData();
                 int cols = md.getColumnCount();
                 int[] types = new int[cols];
@@ -239,6 +246,22 @@ public class DatabaseDumper {
             }
         }
         return rows;
+    }
+
+    /** Columns that can be inserted, in table order: excludes VIRTUAL/STORED GENERATED columns but keeps DEFAULT_GENERATED (e.g. created_at). */
+    private static List<String> insertableColumns(Connection con, String table) throws SQLException {
+        List<String> columns = new ArrayList<>();
+        try (var ps = con.prepareStatement("SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE()"
+                + " AND table_name = ? AND extra NOT LIKE '%VIRTUAL GENERATED%' AND extra NOT LIKE '%STORED GENERATED%'"
+                + " ORDER BY ordinal_position")) {
+            ps.setString(1, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    columns.add(rs.getString(1));
+                }
+            }
+        }
+        return columns;
     }
 
     private void writeView(Connection con, String view, Writer out) throws IOException, SQLException {
