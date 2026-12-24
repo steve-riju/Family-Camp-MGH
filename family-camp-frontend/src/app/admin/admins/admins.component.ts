@@ -9,12 +9,16 @@ import { AdminApiService } from '../core/admin-api.service';
 import { AdminAccount } from '../core/admin.models';
 import { IstPipe, applyServerErrors } from '../core/format';
 import { AddAdminDialogComponent, RemoveAdminDialogComponent } from './admin-dialogs.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
 
 /** Admin Management: list, add (shared initial password) and remove (disable). One ADMIN role (D14). */
 @Component({
   selector: 'app-admins',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatDialogModule, MatProgressBarModule, MatSnackBarModule, IstPipe],
+  imports: [MatButtonModule, MatIconModule, MatDialogModule, MatProgressBarModule, MatSnackBarModule, IstPipe,
+    SkeletonComponent, StatePanelComponent],
   template: `
     <div class="am-head">
       <h1 class="page-title">Administrators</h1>
@@ -24,12 +28,14 @@ import { AddAdminDialogComponent, RemoveAdminDialogComponent } from './admin-dia
     </div>
     <p class="muted am-lede">Everyone listed here has full access to the admin portal. Removing someone signs them out at once and keeps their history.</p>
 
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
+    @if (loading() && !admins().length) {
+      <app-skeleton kind="cards" [rows]="2" label="Loading administrators…" />
+    } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading administrators…" /> }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
     }
-    @if (error()) {
-      <p class="form-error" role="alert">{{ error() }} <button mat-button type="button" (click)="load()">Try again</button></p>
-    }
+    @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (active().length) {
       <ul class="am-list" aria-label="Active administrators">
@@ -81,6 +87,7 @@ export class AdminsComponent implements OnInit {
 
   readonly admins = signal<AdminAccount[]>([]);
   readonly loading = signal(false);
+  readonly loadError = signal<ErrorView | null>(null);
   readonly error = signal<string | null>(null);
   readonly active = computed(() => this.admins().filter((a) => a.status === 'ACTIVE'));
   readonly removed = computed(() => this.admins().filter((a) => a.status !== 'ACTIVE'));
@@ -91,7 +98,7 @@ export class AdminsComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.api.getAdmins().subscribe({
       next: (list) => {
         this.loading.set(false);
@@ -99,7 +106,7 @@ export class AdminsComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.loading.set(false);
-        this.error.set(applyServerErrors(null, err));
+        this.loadError.set(errorView(err, 'Administrators'));
       },
     });
   }

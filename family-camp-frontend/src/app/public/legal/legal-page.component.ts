@@ -1,9 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
+
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
 
 import { LanguageService } from '../../core/i18n/language.service';
 import { Block, Inline, parseLegal } from './legal-markdown';
@@ -15,11 +17,14 @@ import { Block, Inline, parseLegal } from './legal-markdown';
 @Component({
   selector: 'app-legal-page',
   standalone: true,
-  imports: [MatIconModule, MatProgressBarModule, TranslateModule, NgTemplateOutlet],
+  imports: [MatIconModule, TranslateModule, NgTemplateOutlet, SkeletonComponent, StatePanelComponent],
   template: `
     <div class="page legal">
-      @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
-      @if (failed()) { <p class="alert" role="alert">{{ 'legal.loadError' | translate }}</p> }
+      @if (loading() && !failed()) { <app-skeleton kind="lines" [rows]="8" [label]="'state.loadingPage' | translate" /> }
+      @if (failed()) {
+        <app-state-panel kind="error" [heading]="'state.loadTitle' | translate" [message]="'legal.loadError' | translate"
+          [retryLabel]="'errors.retry' | translate" [retryingText]="'state.retrying' | translate" [retrying]="loading()" (retry)="load()" />
+      }
       @if (tamil()) { <p class="notice" lang="ta">{{ 'legal.englishOnly' | translate }}</p> }
 
       @if (blocks().length) {
@@ -67,9 +72,15 @@ export class LegalPageComponent implements OnInit {
   readonly contentsAfter = computed(() => this.blocks().findIndex((b) => b.kind === 'h2') - 1);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
     this.http.get(`/legal/${this.doc()}.md`, { responseType: 'text' }).subscribe({
       next: (text) => {
         this.blocks.set(parseLegal(text));
+        this.failed.set(false);
         this.loading.set(false);
       },
       error: () => {

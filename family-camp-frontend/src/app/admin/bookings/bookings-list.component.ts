@@ -19,6 +19,9 @@ import { AdminBookingStatus, BookingFilters, BookingPage } from '../core/admin.m
 import { IstPipe, PaisePipe } from '../core/format';
 import { bookingStatusLabel, paymentStatusLabel } from '../core/labels';
 import { ExportDialogComponent } from './export-dialog.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
 
 const PAGE_SIZES = [25, 50, 100];
 
@@ -30,7 +33,8 @@ const PAGE_SIZES = [25, 50, 100];
   selector: 'app-bookings-list',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSlideToggleModule, IstPipe, PaisePipe],
+    MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSlideToggleModule, IstPipe, PaisePipe,
+    SkeletonComponent, StatePanelComponent],
   template: `
     <div class="page-header">
       <h1>Bookings</h1>
@@ -92,7 +96,13 @@ const PAGE_SIZES = [25, 50, 100];
       </div>
     </form>
 
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (loading() && !page()) {
+      <app-skeleton kind="table" [rows]="8" [columns]="6" label="Loading bookings…" />
+    } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading bookings…" /> }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
+    }
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (page(); as p) {
@@ -100,11 +110,15 @@ const PAGE_SIZES = [25, 50, 100];
         @if (form.value.includeUnpaid && form.value.status !== 'PENDING_PAYMENT') { <span class="muted">including unpaid checkouts</span> }
       </p>
       @if (!p.items.length) {
-        <div class="bk-empty">
-          <mat-icon aria-hidden="true">inbox</mat-icon>
-          <p>No bookings match these filters.</p>
-          @if (filtered()) { <button mat-stroked-button type="button" (click)="reset()">Clear filters</button> }
-        </div>
+        @if (filtered()) {
+          <app-state-panel kind="no-results" heading="No bookings match these filters"
+            message="Try a different search, or clear the filters to see every registered booking.">
+            <button mat-stroked-button type="button" (click)="reset()">Clear filters</button>
+          </app-state-panel>
+        } @else {
+          <app-state-panel kind="empty" heading="No bookings yet"
+            message="Paid bookings appear here as soon as families register. Unpaid checkouts are hidden unless you switch them on." />
+        }
       } @else {
         <div class="bk-table-wrap">
           <table class="bk-table">
@@ -154,6 +168,7 @@ export class BookingsListComponent implements OnInit {
   readonly page = signal<BookingPage | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly loadError = signal<ErrorView | null>(null);
   readonly pageIndex = signal(0);
   readonly pageSize = signal(25);
   readonly filtered = signal(false);
@@ -207,11 +222,12 @@ export class BookingsListComponent implements OnInit {
     };
   }
 
-  private load(): void {
+  load(): void {
     const f = this.filters();
     this.filtered.set(Object.values(f).some((v) => v !== '' && v !== false && v !== undefined));
     this.loading.set(true);
     this.error.set(null);
+    this.loadError.set(null);
     this.inflight?.unsubscribe(); // a newer filter/page wins; never show a stale response
     this.inflight = this.api.getBookings(f, this.pageIndex(), this.pageSize()).subscribe({
       next: (p) => {
@@ -220,7 +236,8 @@ export class BookingsListComponent implements OnInit {
       },
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(e instanceof ApiError ? e.message : 'Bookings could not be loaded.');
+        this.page.set(null); // never show the previous filter's rows as if they matched
+        this.loadError.set(errorView(e, 'Bookings'));
       },
     });
   }

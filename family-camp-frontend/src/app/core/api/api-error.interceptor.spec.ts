@@ -52,11 +52,31 @@ describe('apiErrorInterceptor', () => {
     expect(isConnectionError(errors[0])).toBeTrue();
   });
 
-  it('browser offline → OFFLINE', () => {
+  it('browser offline → OFFLINE at once, without sending anything (nothing saved, nothing paid)', () => {
     spyOnProperty(navigator, 'onLine').and.returnValue(false);
+    const errors = capture('POST');
+    backend.expectNone('/api/v1/x');
+    expect(errors[0].code).toBe('OFFLINE');
+    expect(isConnectionError(errors[0])).toBeTrue();
+  });
+
+  it('connection lost while the request was in flight → OFFLINE', () => {
     const errors = capture();
+    const onLine = spyOnProperty(navigator, 'onLine').and.returnValue(false);
     backend.expectOne('/api/v1/x').error(new ProgressEvent('error'), { status: 0 });
     expect(errors[0].code).toBe('OFFLINE');
+    onLine.and.returnValue(true);
+  });
+
+  it('proxy answers without the envelope keep their meaning (400, 401, 409), never "server unavailable"', () => {
+    const codes: string[] = [];
+    for (const status of [400, 401, 409]) {
+      const errors = capture();
+      backend.expectOne('/api/v1/x').flush('plain', { status, statusText: 'x' });
+      codes.push(errors[0].code);
+      expect(isConnectionError(errors[0])).toBeFalse();
+    }
+    expect(codes).toEqual(['VALIDATION_ERROR', 'UNAUTHENTICATED', 'DATA_CONFLICT']);
   });
 
   it('gateway error without the backend envelope → SERVICE_UNAVAILABLE', () => {

@@ -4,12 +4,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { isConnectionError } from '../../core/api/api-error.interceptor';
 import { ApiError } from '../../core/api/api-response';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { PulseLoaderComponent } from '../../core/ui/pulse-loader.component';
+import { SlowNoticeComponent } from '../../core/ui/slow-notice.component';
 import { BookingDraftService } from '../core/booking-draft.service';
 import { CampStore } from '../core/camp.store';
 import { indianMobileValidator } from '../core/indian-mobile';
@@ -27,16 +30,15 @@ import { RazorpayCheckoutService } from '../core/razorpay-checkout.service';
   selector: 'app-payment',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, MatCardModule, MatButtonModule, MatFormFieldModule, MatInputModule,
-    MatProgressBarModule, TranslateModule, InrPipe, IstDateTimePipe, CampDatePipe],
+    MatIconModule, TranslateModule, InrPipe, IstDateTimePipe, CampDatePipe, BusyLabelComponent, PulseLoaderComponent,
+    SlowNoticeComponent],
   template: `
     <div class="page">
     <h1 class="page-title">{{ 'payment.title' | translate }}</h1>
-    @if (busy()) {
-      <mat-progress-bar mode="indeterminate" />
-    }
-
     @if (verifying()) {
-      <p class="notice" role="status">{{ 'payment.verifying' | translate }}</p>
+      <app-pulse-loader [label]="'state.verifying' | translate" />
+      <p class="notice">{{ 'payment.verifying' | translate }}</p>
+      <app-slow-notice [active]="verifying()" [after]="10000">{{ 'state.slowVerify' | translate }}</app-slow-notice>
     } @else if (checkout()) {
       @let c = checkout()!;
       <mat-card class="section-card">
@@ -45,7 +47,7 @@ import { RazorpayCheckoutService } from '../core/razorpay-checkout.service';
             <div><dt>{{ 'common.bookingReference' | translate }}</dt><dd class="pub-ref">{{ c.bookingReference }}</dd></div>
             <div><dt>{{ 'payment.amount' | translate }}</dt><dd class="pub-amount">{{ c.amount | inr }}</dd></div>
           </dl>
-          @if (c.inventoryHoldExpiresAt) {
+          @if (c.inventoryHoldExpiresAt && !submitted()) {
             @if (secondsLeft() > 0) {
               <p class="notice notice--timer" role="timer" aria-live="polite">
                 {{ 'payment.holdCountdown' | translate: { time: countdown() } }}<br />
@@ -56,6 +58,13 @@ import { RazorpayCheckoutService } from '../core/razorpay-checkout.service';
             }
           }
           <p class="muted">{{ 'payment.noRoomYet' | translate }}</p>
+          @if (submitted()) {
+            <section class="pay-guard" role="status">
+              <p class="pay-guard__title"><mat-icon aria-hidden="true">hourglass_top</mat-icon>{{ 'state.paySubmittedTitle' | translate }}</p>
+              <p>{{ 'state.paySubmittedText' | translate }}</p>
+              <p class="muted">{{ 'state.paySubmittedNext' | translate }}</p>
+            </section>
+          }
           @if (message()) {
             <p class="form-error" role="alert">{{ message()! | translate }}</p>
           }
@@ -64,13 +73,20 @@ import { RazorpayCheckoutService } from '../core/razorpay-checkout.service';
           }
         </mat-card-content>
         <mat-card-actions class="action-row">
-          @if (canPay()) {
+          @if (submitted()) {
+            @if (draft.lastVerify()) {
+              <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="checkStatus()">
+                <app-busy [busy]="busy()" [busyText]="'state.checking' | translate"><mat-icon>refresh</mat-icon> {{ 'state.checkStatus' | translate }}</app-busy>
+              </button>
+            }
+            <a mat-stroked-button routerLink="/booking/lookup">{{ 'nav.lookup' | translate }}</a>
+          } @else if (canPay()) {
             <button mat-flat-button class="cta" type="button" [disabled]="busy()" (click)="pay(c)">
-              {{ 'payment.payNow' | translate: { amount: (c.amount | inr) } }}
+              <app-busy [busy]="busy()" [busyText]="'state.openingPayment' | translate">{{ 'payment.payNow' | translate: { amount: (c.amount | inr) } }}</app-busy>
             </button>
           } @else if (c.bookingStatus === 'PENDING_PAYMENT') {
             <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="retry()">
-              {{ 'payment.checkAgain' | translate }}
+              <app-busy [busy]="busy()" [busyText]="'state.checking' | translate">{{ 'payment.checkAgain' | translate }}</app-busy>
             </button>
           }
           @if (unavailable().length) {
@@ -92,7 +108,9 @@ import { RazorpayCheckoutService } from '../core/razorpay-checkout.service';
           }
         </mat-card-content>
         <mat-card-actions class="action-row">
-          <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="retry()">{{ 'payment.resume' | translate }}</button>
+          <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="retry()">
+            <app-busy [busy]="busy()" [busyText]="'state.checking' | translate">{{ 'payment.resume' | translate }}</app-busy>
+          </button>
         </mat-card-actions>
       </mat-card>
     }
@@ -103,7 +121,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
   readonly reference = input.required<string>();
 
   private readonly api = inject(PublicApiService);
-  private readonly draft = inject(BookingDraftService);
+  readonly draft = inject(BookingDraftService);
   private readonly razorpay = inject(RazorpayCheckoutService);
   private readonly router = inject(Router);
   private readonly camp = inject(CampStore).camp;
@@ -127,9 +145,12 @@ export class PaymentComponent implements OnInit, OnDestroy {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   });
 
+  /** Razorpay reported a payment for this booking that the backend has not decided: never offer Pay again. */
+  readonly submitted = computed(() => this.draft.paymentSubmittedFor() === this.reference());
+
   readonly canPay = computed(() => {
     const c = this.checkout();
-    return !!c?.razorpay && c.bookingStatus === 'PENDING_PAYMENT' && (!c.inventoryHoldExpiresAt || this.secondsLeft() > 0);
+    return !this.submitted() && !!c?.razorpay && c.bookingStatus === 'PENDING_PAYMENT' && (!c.inventoryHoldExpiresAt || this.secondsLeft() > 0);
   });
 
   ngOnInit(): void {
@@ -149,8 +170,8 @@ export class PaymentComponent implements OnInit, OnDestroy {
   }
 
   async pay(c: Checkout): Promise<void> {
-    if (!c.razorpay) {
-      return;
+    if (!c.razorpay || this.busy() || this.submitted()) {
+      return; // double tap, or a payment for this booking is already being confirmed
     }
     this.message.set(null);
     this.busy.set(true);
@@ -169,6 +190,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
         this.message.set('payment.notCompleted');
         return;
       }
+      this.draft.markPaymentSubmitted(c.bookingReference);
       this.verifying.set(true);
       const verifyRequest = {
         bookingReference: c.bookingReference,
@@ -210,8 +232,34 @@ export class PaymentComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Asks the backend again about the payment already made in this tab (idempotent; never a new payment). */
+  checkStatus(): void {
+    const req = this.draft.lastVerify();
+    if (!req || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.message.set(null);
+    this.api.verify(req).subscribe({
+      next: (v) => {
+        this.busy.set(false);
+        this.draft.verifyInterrupted.set(false);
+        this.draft.setVerification(v);
+        this.router.navigate(['/booking/confirmation', v.bookingReference]);
+      },
+      error: (e: unknown) => {
+        this.busy.set(false);
+        const unreachable = isConnectionError(e) || (e instanceof ApiError && e.code === 'PAYMENT_PROVIDER_UNAVAILABLE');
+        this.message.set(unreachable ? 'result.stillUnreachable' : errorKey(e));
+      },
+    });
+  }
+
   /** New attempt with fresh availability (A8); only while registration is open (B1). */
   retry(): void {
+    if (this.busy()) {
+      return;
+    }
     const mobile = this.draft.request()?.primaryMobile ?? this.mobile.value;
     if (!mobile || (!this.draft.request() && this.mobile.invalid)) {
       this.mobile.markAsTouched();

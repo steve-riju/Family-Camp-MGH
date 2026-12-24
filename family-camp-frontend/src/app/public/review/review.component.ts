@@ -4,11 +4,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { isConnectionError } from '../../core/api/api-error.interceptor';
 import { ApiError } from '../../core/api/api-response';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { SlowNoticeComponent } from '../../core/ui/slow-notice.component';
 import { BookingDraftService } from '../core/booking-draft.service';
 import { CampStore } from '../core/camp.store';
 import { PublicApiService } from '../core/public-api.service';
@@ -21,12 +24,13 @@ import { Quote } from '../core/public.models';
   selector: 'app-review',
   standalone: true,
   imports: [FormsModule, RouterLink, MatCardModule, MatButtonModule, MatCheckboxModule, MatIconModule,
-    MatProgressBarModule, TranslateModule, InrPipe, CampDatePipe],
+    TranslateModule, InrPipe, CampDatePipe, BusyLabelComponent, SkeletonComponent, SlowNoticeComponent],
   template: `
     <div class="page">
     <h1 class="page-title">{{ 'review.title' | translate }}</h1>
-    @if (busy()) {
-      <mat-progress-bar mode="indeterminate" />
+    @if (busy() && !quote()) {
+      <app-skeleton kind="cards" [rows]="2" [label]="'state.calculating' | translate" />
+      <app-slow-notice [active]="busy()">{{ 'state.slowGeneral' | translate }}</app-slow-notice>
     }
     @if (error() && !quote()) {
       <div class="notice notice--final" role="alert">
@@ -37,7 +41,14 @@ import { Quote } from '../core/public.models';
         @for (m of fieldMessages(); track m) {
           <p>• {{ m }}</p>
         }
-        <a mat-stroked-button routerLink="/register">{{ 'review.edit' | translate }}</a>
+        <div class="action-row">
+          @if (loadRetryable()) {
+            <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="loadQuote()">
+              <app-busy [busy]="busy()" [busyText]="'state.retrying' | translate"><mat-icon>refresh</mat-icon> {{ 'errors.retry' | translate }}</app-busy>
+            </button>
+          }
+          <a mat-stroked-button routerLink="/register">{{ 'review.edit' | translate }}</a>
+        </div>
       </div>
     }
 
@@ -138,9 +149,10 @@ import { Quote } from '../core/public.models';
         <mat-card-actions class="action-row">
           <a mat-button routerLink="/register">{{ 'review.edit' | translate }}</a>
           <button mat-flat-button class="cta" type="button" [disabled]="!accepted || busy() || !q.allAvailable || termsMissing()" (click)="pay()">
-            {{ 'review.continueToPayment' | translate: { amount: (q.payableTotal | inr) } }}
+            <app-busy [busy]="busy()" [busyText]="'state.reserving' | translate">{{ 'review.continueToPayment' | translate: { amount: (q.payableTotal | inr) } }}</app-busy>
           </button>
         </mat-card-actions>
+        <app-slow-notice [active]="busy()">{{ 'state.slowBooking' | translate }}</app-slow-notice>
       </mat-card>
     }
     </div>
@@ -158,6 +170,8 @@ export class ReviewComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly unavailable = signal<{ nightDate: string; type: string; pool: string }[]>([]);
   readonly fieldMessages = signal<string[]>([]);
+  /** The total could not be calculated because the server was unreachable (safe to ask again: read-only). */
+  readonly loadRetryable = signal(false);
   accepted = false;
 
   /** Bookings record the accepted terms version; the backend refuses them until one is published. */
@@ -189,14 +203,27 @@ export class ReviewComponent implements OnInit {
       this.router.navigate(['/register']);
       return;
     }
+    this.loadQuote();
+  }
+
+  loadQuote(): void {
+    const req = this.request();
+    if (!req) {
+      return;
+    }
     this.busy.set(true);
+    this.error.set(null);
+    this.loadRetryable.set(false);
     this.api.quote(req).subscribe({
       next: (q) => {
         this.quote.set(q);
         this.draft.setQuote(q);
         this.busy.set(false);
       },
-      error: (e) => this.fail(e),
+      error: (e) => {
+        this.fail(e);
+        this.loadRetryable.set(isConnectionError(e) || (e instanceof ApiError && e.code === 'RATE_LIMITED'));
+      },
     });
   }
 
@@ -204,6 +231,9 @@ export class ReviewComponent implements OnInit {
     const req = this.request();
     if (!req || !this.accepted) {
       return;
+    }
+    if (this.busy()) {
+      return; // double tap: the first request is still running
     }
     const body = { ...req, termsAccepted: true };
     this.busy.set(true);

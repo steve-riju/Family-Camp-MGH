@@ -15,6 +15,9 @@ import { AdminApiService } from '../core/admin-api.service';
 import { BookingDetail, BookingEditInput, ChangePreview, ParticipantEditInput } from '../core/admin.models';
 import { PaisePipe, applyServerErrors } from '../core/format';
 import { dayMonth } from '../core/labels';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { SlowNoticeComponent } from '../../core/ui/slow-notice.component';
 
 type Gender = 'MALE' | 'FEMALE';
 type Stay = '' | 'BED' | 'MAT';
@@ -27,11 +30,11 @@ type Stay = '' | 'BED' | 'MAT';
   selector: 'app-booking-edit',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatProgressBarModule, MatSelectModule, PaisePipe],
+    MatInputModule, MatProgressBarModule, MatSelectModule, PaisePipe, SkeletonComponent, BusyLabelComponent, SlowNoticeComponent],
   template: `
     <a mat-button [routerLink]="['/admin/bookings', reference()]" class="bd-back"><mat-icon>arrow_back</mat-icon> {{ reference() }}</a>
     <h1 class="page-title">Edit booking {{ reference() }}</h1>
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (loading()) { <app-skeleton kind="form" [rows]="5" label="Loading the booking…" /> }
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (ready()) {
@@ -154,9 +157,14 @@ type Stay = '' | 'BED' | 'MAT';
             <textarea matInput formControlName="reason" rows="2" maxlength="1000"></textarea>
           </mat-form-field>
           <div class="bd-actions">
-            <button mat-stroked-button type="submit" [disabled]="busy()"><mat-icon>preview</mat-icon> Preview changes</button>
-            <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="!canSave()">Save changes</button>
+            <button mat-stroked-button type="submit" [disabled]="busy()">
+              <app-busy [busy]="busy() && action() === 'preview'" busyText="Calculating…"><mat-icon>preview</mat-icon> Preview changes</app-busy>
+            </button>
+            <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="!canSave()">
+              <app-busy [busy]="busy() && action() === 'save'" busyText="Saving…">Save changes</app-busy>
+            </button>
           </div>
+          <app-slow-notice [active]="busy() && action() === 'save'">Still saving… please keep this page open. Saving again is safe: a booking that changed meanwhile is refused, never changed twice.</app-slow-notice>
           @if (previewStale()) { <p class="muted bd-note">The form changed after the preview. Preview again before saving.</p> }
         </section>
       </form>
@@ -200,6 +208,8 @@ export class BookingEditComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly busy = signal(false);
+  /** Which request is running, so only its button shows progress. */
+  readonly action = signal<'preview' | 'save' | null>(null);
   readonly revealing = signal(false);
   readonly error = signal<string | null>(null);
   readonly campDates = signal<string[]>([]);
@@ -363,6 +373,7 @@ export class BookingEditComponent implements OnInit {
     }
     const body = this.body();
     this.busy.set(true);
+    this.action.set('preview');
     this.error.set(null);
     this.api.previewBookingEdit(this.reference(), body).subscribe({
       next: (p) => {
@@ -384,6 +395,7 @@ export class BookingEditComponent implements OnInit {
       return;
     }
     this.busy.set(true);
+    this.action.set('save');
     this.api.editBooking(this.reference(), this.body()).subscribe({
       next: (r) => {
         const d = r.difference;

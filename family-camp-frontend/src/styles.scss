@@ -766,9 +766,88 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .dbk-dialog-lede { margin: 0 0 12px; }
 
 /* ---------------------------------------------------------------- public connection states */
-.load-error { display: grid; justify-items: center; gap: 10px; margin: 24px auto; max-width: 460px; padding: 28px 20px; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
-.load-error__icon { font-size: 44px; width: 44px; height: 44px; color: var(--kumkum); }
-.load-error__msg { margin: 0; font-size: 1.05rem; }
 .pub-recheck { display: grid; justify-items: center; gap: 10px; margin-top: 12px; }
 .pub-recheck .mat-mdc-progress-bar { max-width: 280px; }
 .site-offline { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 10px 16px; background: #f6e3e1; color: #7a1c16; font-weight: 500; text-align: center; }
+
+/* ================================================================ feedback states (core/ui)
+   One vocabulary for both sites: leaf = normal/progress, turmeric = waiting or slow, kumkum = failed.
+   The kolam-dot pulse is the only signature motion; everything else is still. All motion stops under
+   prefers-reduced-motion. */
+
+/* Button content: inline spinner + progress label; idle label keeps the button width. */
+.busy { display: inline-grid; align-items: center; justify-items: center; }
+.busy > * { grid-area: 1 / 1; }
+.busy__idle { display: inline-flex; align-items: center; gap: 6px; }
+.busy.is-busy .busy__idle { visibility: hidden; }
+.busy__active { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.busy__spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: fc-spin 0.7s linear infinite; }
+.busy__idle .mat-icon, .state-panel__retry .mat-icon { width: 20px; height: 20px; font-size: 20px; }
+@keyframes fc-spin { to { transform: rotate(360deg); } }
+
+/* Kolam-dot pulse loader */
+.pulse-loader { display: flex; align-items: center; gap: 12px; padding: 20px 4px; color: var(--ink-soft); }
+.pulse-loader__dots { display: inline-flex; gap: 6px; }
+.pulse-loader__dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--turmeric); animation: fc-pulse 1.2s ease-in-out infinite; }
+.pulse-loader__dots i:nth-child(2) { animation-delay: 0.2s; background: var(--leaf); }
+.pulse-loader__dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes fc-pulse { 0%, 100% { transform: scale(0.6); opacity: 0.45; } 40% { transform: scale(1); opacity: 1; } }
+
+/* Skeletons: flat tint blocks with a gentle opacity pulse */
+.skel { margin: 8px 0 16px; }
+.skel__bar, .skel__box { display: block; height: 12px; border-radius: 6px; background: var(--leaf-tint); animation: fc-breathe 1.6s ease-in-out infinite; }
+.skel__line { margin: 10px 0; }
+.skel__bar--title { width: 45%; height: 18px; margin-bottom: 14px; }
+.skel__bar--label { width: 35%; height: 10px; margin-bottom: 8px; }
+.skel__bar--big { width: 60%; height: 26px; }
+.skel__box { height: 48px; border-radius: 8px; }
+.skel__field { margin: 14px 0; }
+.skel__card { padding: 16px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.skel__card .skel__bar + .skel__bar { margin-top: 10px; }
+.skel__stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.skel__table { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; }
+.skel__tr { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; padding: 14px 12px; border-top: 1px solid var(--line); }
+.skel__tr--head { border-top: 0; background: #f7faf8; }
+.skel__tr--head .skel__bar { width: 60%; height: 10px; }
+@keyframes fc-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (max-width: 599px) { .skel__tr > :nth-child(n + 4) { display: none; } }
+
+/* Empty / no results / error / offline panel */
+.state-panel { display: flex; gap: 14px; align-items: flex-start; margin: 12px 0 16px; padding: 18px 20px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+.state-panel__icon { flex: none; width: 32px; height: 32px; font-size: 32px; color: var(--leaf); }
+.state-panel__body { min-width: 0; }
+.state-panel__heading { margin: 2px 0 0; font-weight: 600; font-size: 1.05rem; color: var(--ink); }
+.state-panel__msg { margin: 4px 0 0; color: var(--ink-soft); max-width: 60ch; }
+.state-panel__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.state-panel__actions:empty { display: none; }
+.state-panel__retry { display: inline-flex; align-items: center; gap: 6px; }
+.state-panel[data-kind='empty'], .state-panel[data-kind='no-results'] { border-style: dashed; background: transparent; }
+.state-panel[data-kind='no-results'] .state-panel__icon, .state-panel[data-kind='empty'] .state-panel__icon { color: var(--ink-soft); }
+.state-panel[data-kind='error'] { border-color: #e9b8b4; background: #fdf3f2; }
+.state-panel[data-kind='error'] .state-panel__icon { color: var(--kumkum); }
+.state-panel[data-kind='offline'] { border-color: #e8cf94; background: #fdf6e6; }
+.state-panel[data-kind='offline'] .state-panel__icon { color: var(--turmeric-deep); }
+
+/* Slow request notice */
+.slow-notice { display: flex; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: #fbf0d6; color: #5c4000; font-size: 0.95rem; }
+.slow-notice__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--turmeric); animation: fc-pulse 1.4s ease-in-out infinite; }
+
+/* Payment submitted: a decision point that must not look like an error */
+.pay-guard { margin: 14px 0; padding: 16px 18px; border-radius: 14px; background: #fbf0d6; border: 1px solid #e8cf94; }
+.pay-guard__title { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-weight: 700; color: #5c4000; }
+.pay-guard p { margin: 6px 0; }
+
+.admin-banner--net { background: #fdf6e6; color: #5c4000; }
+
+@media (prefers-reduced-motion: reduce) {
+  .busy__spin { animation-duration: 2.4s; }
+  .pulse-loader__dots i, .skel__bar, .skel__box, .slow-notice__dot { animation: none; }
+  .pulse-loader__dots i { opacity: 1; transform: none; }
+}
+
+/* Sticky "saving…" bar under the admin toolbar */
+.work-status { position: sticky; top: 56px; z-index: 3; margin: 0 0 12px; border-radius: 0 0 10px 10px; overflow: hidden; background: #fff; border: 1px solid var(--line); border-top: 0; box-shadow: 0 2px 6px rgb(30 43 39 / 8%); }
+.work-status__label { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-weight: 500; color: var(--leaf-deep); }
+@media (min-width: 600px) { .work-status { top: 64px; } }
+.dash-spin { animation: fc-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dash-spin { animation: none; } }

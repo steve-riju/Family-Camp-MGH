@@ -15,6 +15,12 @@ import { NotificationCountsService } from '../core/notification-counts.service';
 import { IstPipe, applyServerErrors } from '../core/format';
 import { humanize } from '../core/labels';
 import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { actionError } from '../core/error-view';
+import { Observable } from 'rxjs';
 
 const SEVERITY_ICON: Record<string, string> = { INFO: 'info', WARNING: 'warning', CRITICAL: 'error' };
 
@@ -23,12 +29,12 @@ const SEVERITY_ICON: Record<string, string> = { INFO: 'info', WARNING: 'warning'
   selector: 'app-notifications',
   standalone: true,
   imports: [FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatPaginatorModule,
-    MatProgressBarModule, MatTooltipModule, IstPipe],
+    MatProgressBarModule, MatTooltipModule, IstPipe, SkeletonComponent, StatePanelComponent, BusyLabelComponent],
   template: `
     <div class="page-header">
       <h1>Notifications</h1>
-      <button mat-stroked-button type="button" (click)="readAll()" [disabled]="!page()?.unread">
-        <mat-icon>done_all</mat-icon> Mark all as read
+      <button mat-stroked-button type="button" (click)="readAll()" [disabled]="!page()?.unread || acting() !== null">
+        <app-busy [busy]="acting() === 'all'" busyText="Marking as read…"><mat-icon>done_all</mat-icon> Mark all as read</app-busy>
       </button>
     </div>
 
@@ -39,12 +45,24 @@ const SEVERITY_ICON: Record<string, string> = { INFO: 'info', WARNING: 'warning'
       <mat-button-toggle value="all">All</mat-button-toggle>
     </mat-button-toggle-group>
 
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (loading() && !page()) {
+      <app-skeleton kind="table" [rows]="8" [columns]="3" label="Loading notifications…" />
+    } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading notifications…" /> }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="reload()" />
+    }
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (page(); as p) {
       @if (!p.items.length) {
-        <div class="bk-empty"><mat-icon aria-hidden="true">notifications_none</mat-icon><p>Nothing here.</p></div>
+        @if (filter === 'open') {
+          <app-state-panel kind="empty" icon="notifications_none" heading="Nothing needs your attention"
+            message="Late payments, payment reviews and possible duplicates will appear here." />
+        } @else {
+          <app-state-panel kind="no-results" icon="notifications_none" heading="No notifications in this view"
+            message="Choose another view above to see other notifications." />
+        }
       } @else {
         <ul class="nt-list">
           @for (n of p.items; track n.id) {
@@ -62,8 +80,14 @@ const SEVERITY_ICON: Record<string, string> = { INFO: 'info', WARNING: 'warning'
                     <a mat-stroked-button [routerLink]="['/admin/bookings', n.bookingReference]" (click)="markRead(n)">Open booking</a>
                   }
                   @if (n.status !== 'RESOLVED') {
-                    <button mat-button type="button" (click)="toggleRead(n)">{{ n.read ? 'Mark as unread' : 'Mark as read' }}</button>
-                    @if (!n.reviewCaseOpen) { <button mat-button type="button" (click)="resolve(n)">Resolve</button> }
+                    <button mat-button type="button" (click)="toggleRead(n)" [disabled]="acting() !== null">
+                      <app-busy [busy]="acting() === n.id" busyText="Saving…">{{ n.read ? 'Mark as unread' : 'Mark as read' }}</app-busy>
+                    </button>
+                    @if (!n.reviewCaseOpen) {
+                      <button mat-button type="button" (click)="resolve(n)" [disabled]="acting() !== null">
+                        <app-busy [busy]="acting() === 'resolve-' + n.id" busyText="Resolving…">Resolve</app-busy>
+                      </button>
+                    }
                   }
                 </div>
               </div>
@@ -83,6 +107,9 @@ export class NotificationsComponent implements OnInit {
 
   readonly page = signal<NotificationPage | null>(null);
   readonly loading = signal(false);
+  readonly loadError = signal<ErrorView | null>(null);
+  /** The action in progress (a notification id, 'all' or 'resolve-<id>'); other actions wait for it. */
+  readonly acting = signal<number | string | null>(null);
   readonly error = signal<string | null>(null);
   filter = 'open';
   private size = 25;
@@ -93,16 +120,17 @@ export class NotificationsComponent implements OnInit {
 
   reload(page = this.page()?.page ?? 0): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.api.getNotifications(this.filter, page, this.size).subscribe({
       next: (p) => {
         this.page.set(p);
         this.loading.set(false);
         this.counts.refresh();
       },
-      error: () => {
+      error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set('Notifications could not be loaded.');
+        this.page.set(null);
+        this.loadError.set(errorView(e, 'Notifications'));
       },
     });
   }
@@ -119,11 +147,11 @@ export class NotificationsComponent implements OnInit {
   }
 
   toggleRead(n: AdminNotification): void {
-    this.api.markNotification(n.id, !n.read).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+    this.run(n.id, this.api.markNotification(n.id, !n.read));
   }
 
   readAll(): void {
-    this.api.markAllNotificationsRead().subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+    this.run('all', this.api.markAllNotificationsRead());
   }
 
   resolve(n: AdminNotification): void {
@@ -136,7 +164,7 @@ export class NotificationsComponent implements OnInit {
       .afterClosed()
       .subscribe((reason) => {
         if (reason !== undefined) {
-          this.api.resolveNotification(n.id, reason).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+          this.run('resolve-' + n.id, this.api.resolveNotification(n.id, reason));
         }
       });
   }
@@ -149,7 +177,22 @@ export class NotificationsComponent implements OnInit {
     return humanize(code);
   }
 
-  private fail(e: unknown): void {
-    this.error.set(applyServerErrors(null, e));
+  /** One action at a time; the list reloads only after the server confirmed the change. */
+  private run(key: number | string, request: Observable<unknown>): void {
+    if (this.acting() !== null) {
+      return;
+    }
+    this.acting.set(key);
+    this.error.set(null);
+    request.subscribe({
+      next: () => {
+        this.acting.set(null);
+        this.reload();
+      },
+      error: (e: unknown) => {
+        this.acting.set(null);
+        this.error.set(actionError(e));
+      },
+    });
   }
 }

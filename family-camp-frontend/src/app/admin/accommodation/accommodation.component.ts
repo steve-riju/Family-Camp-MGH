@@ -17,6 +17,9 @@ import {
   RoomDialogComponent,
   RoomDialogData,
 } from './accommodation-dialogs';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
 
 const POLICY_LABELS: Record<Room['genderPolicy'], string> = {
   MALE: "Men's dorm",
@@ -28,7 +31,8 @@ const POLICY_LABELS: Record<Room['genderPolicy'], string> = {
 @Component({
   selector: 'app-accommodation',
   standalone: true,
-  imports: [MatExpansionModule, MatButtonModule, MatIconModule, MatDialogModule, MatProgressBarModule, MatSnackBarModule],
+  imports: [MatExpansionModule, MatButtonModule, MatIconModule, MatDialogModule, MatProgressBarModule, MatSnackBarModule,
+    SkeletonComponent, StatePanelComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">Buildings &amp; rooms</h1>
@@ -37,13 +41,19 @@ const POLICY_LABELS: Record<Room['genderPolicy'], string> = {
       </button>
     </div>
     <p class="muted">Room stock applies to each night (15 and 16 Jan). Inventory totals update automatically.</p>
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
+@if (loading() && !(buildings().length)) {
+      <app-skeleton kind="cards" [rows]="2" label="Loading buildings and rooms…" />
+    } @else if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading buildings and rooms…" />
+    }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
     }
     @if (error()) {
       <p class="form-error" role="alert">{{ error() }}</p>
     }
-    @if (!loading() && buildings().length === 0) {
+    @if (!loading() && !loadError() && buildings().length === 0) {
       <p class="empty-state">No buildings yet. Add the first building to start configuring rooms.</p>
     }
     <mat-accordion multi>
@@ -113,6 +123,7 @@ export class AccommodationComponent implements OnInit {
 
   readonly buildings = signal<Building[]>([]);
   readonly loading = signal(false);
+  readonly loadError = signal<ErrorView | null>(null);
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -121,6 +132,7 @@ export class AccommodationComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.api.getBuildings().subscribe({
       next: (b) => {
         this.loading.set(false);
@@ -128,7 +140,7 @@ export class AccommodationComponent implements OnInit {
       },
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(applyServerErrors(null, e));
+        this.loadError.set(errorView(e, 'Buildings and rooms'));
       },
     });
   }

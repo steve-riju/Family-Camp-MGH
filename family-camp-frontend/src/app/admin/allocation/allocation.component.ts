@@ -27,6 +27,12 @@ import { applyServerErrors } from '../core/format';
 import { dayMonth, poolLabel, saveBlob } from '../core/labels';
 import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.component';
 import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-dialog.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { WorkStatusComponent } from '../../core/ui/work-status.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { actionError } from '../core/error-view';
 
 /**
  * Manual room allocation (docs/07 §7–8, D11): per participant per night, never automatic. Different rooms per night
@@ -36,7 +42,8 @@ import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-di
   selector: 'app-allocation',
   standalone: true,
   imports: [FormsModule, RouterLink, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatPaginatorModule, MatProgressBarModule, MatSelectModule],
+    MatInputModule, MatPaginatorModule, MatProgressBarModule, MatSelectModule, SkeletonComponent, StatePanelComponent,
+    BusyLabelComponent, WorkStatusComponent],
   template: `
     <div class="page-header">
       <h1>Room allocation</h1>
@@ -52,11 +59,12 @@ import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-di
       <mat-button-toggle value="rooms">Rooms</mat-button-toggle>
     </mat-button-toggle-group>
       <div class="rp-actions">
-        <button mat-stroked-button type="button" (click)="download('xlsx')" [disabled]="downloading()"><mat-icon>download</mat-icon> Excel</button>
-        <button mat-stroked-button type="button" (click)="download('csv')" [disabled]="downloading()"><mat-icon>download</mat-icon> CSV</button>
+        <button mat-stroked-button type="button" (click)="download('xlsx')" [disabled]="!!downloading()"><app-busy [busy]="downloading() === 'xlsx'" busyText="Exporting…"><mat-icon>download</mat-icon> Excel</app-busy></button>
+        <button mat-stroked-button type="button" (click)="download('csv')" [disabled]="!!downloading()"><app-busy [busy]="downloading() === 'csv'" busyText="Exporting…"><mat-icon>download</mat-icon> CSV</app-busy></button>
       </div>
     </div>
 
+    <app-work-status [label]="working()" />
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (view === 'people') {
@@ -92,13 +100,22 @@ import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-di
         </mat-form-field>
       </div>
 
-      @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+      @if (loading() && !page()) {
+        <app-skeleton kind="table" [rows]="8" [columns]="4" label="Loading the allocation list…" />
+      } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading the allocation list…" /> }
+      @if (loadError(); as le) {
+        <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+          [retrying]="loading()" (retry)="load()" />
+      }
       @if (page(); as p) {
         @if (!p.items.length) {
-          <div class="bk-empty">
-            <mat-icon aria-hidden="true">{{ filters.show === 'waiting' ? 'task_alt' : 'inbox' }}</mat-icon>
-            <p>{{ filters.show === 'waiting' ? 'Everyone with paid accommodation has a room.' : 'No one matches.' }}</p>
-          </div>
+          @if (filters.show === 'waiting' && !filters.pool && !filters.night && !filters.q) {
+            <app-state-panel kind="empty" icon="task_alt" heading="Everyone with paid accommodation has a room"
+              message="New paid bookings with accommodation will appear here." />
+          } @else {
+            <app-state-panel kind="no-results" heading="No one matches"
+              message="Change the search or filters to see other participants." />
+          }
         } @else {
           <ul class="al-list">
             @for (pp of p.items; track pp.participantId) {
@@ -152,8 +169,17 @@ import { RoomDialogComponent, RoomDialogData, RoomDialogResult } from './room-di
           </mat-select>
         </mat-form-field>
       </div>
-      @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
-      @if (!loading() && !rooms().length) { <div class="bk-empty"><mat-icon aria-hidden="true">meeting_room</mat-icon><p>No active rooms of this kind.</p></div> }
+      @if (loading() && !rooms().length) {
+        <app-skeleton kind="cards" [rows]="3" label="Loading rooms…" />
+      } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading rooms…" /> }
+      @if (roomsError(); as le) {
+        <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+          [retrying]="loading()" (retry)="loadRooms()" />
+      }
+      @if (!loading() && !roomsError() && !rooms().length) {
+        <app-state-panel kind="empty" icon="meeting_room" heading="No active rooms of this kind"
+          message="Add rooms under Accommodation setup, or choose another kind of room." />
+      }
       <ul class="al-list">
         @for (r of rooms(); track r.roomId) {
           <li class="al-person">
@@ -207,7 +233,12 @@ export class AllocationComponent implements OnInit {
 
   view: 'people' | 'rooms' = 'people';
   roomPool = 'FAMILY';
-  readonly downloading = signal(false);
+  /** Format being exported (null when idle). */
+  readonly downloading = signal<'xlsx' | 'csv' | null>(null);
+  readonly loadError = signal<ErrorView | null>(null);
+  readonly roomsError = signal<ErrorView | null>(null);
+  /** Label of the room change being saved (null when idle). */
+  readonly working = signal<string | null>(null);
   filters: AllocationFilters = { show: 'waiting', pool: '', night: '', q: '' };
   private size = 25;
 
@@ -221,16 +252,17 @@ export class AllocationComponent implements OnInit {
 
   load(page = this.page()?.page ?? 0): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.inflight?.unsubscribe(); // a newer filter/page wins; never show a stale response
     this.inflight = this.api.getAllocationQueue(this.filters, page, this.size).subscribe({
       next: (p) => {
         this.page.set(p);
         this.loading.set(false);
       },
-      error: () => {
+      error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set('The allocation list could not be loaded.');
+        this.page.set(null);
+        this.loadError.set(errorView(e, 'The allocation list'));
       },
     });
   }
@@ -245,15 +277,17 @@ export class AllocationComponent implements OnInit {
 
   loadRooms(): void {
     this.loading.set(true);
+    this.roomsError.set(null);
     this.openRoom.set(null);
     this.api.getAllocationRooms(this.roomPool).subscribe({
       next: (r) => {
         this.rooms.set(r);
         this.loading.set(false);
       },
-      error: () => {
+      error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set('Rooms could not be loaded.');
+        this.rooms.set([]);
+        this.roomsError.set(errorView(e, 'Rooms'));
       },
     });
   }
@@ -310,13 +344,8 @@ export class AllocationComponent implements OnInit {
       .afterClosed()
       .subscribe((reason) => {
         if (reason !== undefined) {
-          this.api.releaseRoom(n.allocationId!, { version: n.allocationVersion!, reason }).subscribe({
-            next: () => {
-              this.snack.open('Room assignment removed.', 'OK', { duration: 3000 });
-              this.load();
-            },
-            error: (e) => this.fail(e),
-          });
+          this.save('Removing the room assignment…', this.api.releaseRoom(n.allocationId!, { version: n.allocationVersion!, reason }),
+            'Room assignment removed.');
         }
       });
   }
@@ -326,15 +355,18 @@ export class AllocationComponent implements OnInit {
     const pool = this.view === 'rooms' ? this.roomPool : this.filters.pool;
     const accommodation = ({ FAMILY: 'BED', MALE: 'MAT_MALE', FEMALE: 'MAT_FEMALE' } as Record<string, string>)[pool] ?? '';
     const filters = this.view === 'rooms' ? { accommodation } : { accommodation, night: this.filters.night, q: this.filters.q };
-    this.downloading.set(true);
+    if (this.downloading()) {
+      return;
+    }
+    this.downloading.set(format);
     this.api.exportReport('allocations', filters, format).subscribe({
       next: (res) => {
-        this.downloading.set(false);
+        this.downloading.set(null);
         saveBlob(res.body as Blob, res.headers.get('Content-Disposition'), `family-camp-allocations.${format}`);
       },
-      error: () => {
-        this.downloading.set(false);
-        this.error.set('The download could not be created. Try again.');
+      error: (e: unknown) => {
+        this.downloading.set(null);
+        this.error.set(`The file could not be downloaded. ${errorView(e, 'The file').message}`);
       },
     });
   }
@@ -358,13 +390,7 @@ export class AllocationComponent implements OnInit {
       .afterClosed()
       .subscribe((r) => {
         if (r) {
-          action(r).subscribe({
-            next: () => {
-              this.snack.open(done, 'OK', { duration: 3000 });
-              this.load();
-            },
-            error: (e) => this.fail(e),
-          });
+          this.save(data.mode === 'move' ? 'Changing the room…' : 'Assigning the room…', action(r), done);
         }
       });
   }
@@ -372,5 +398,28 @@ export class AllocationComponent implements OnInit {
   private fail(e: unknown): void {
     this.error.set(applyServerErrors(null, e));
     this.load();
+  }
+
+  /** One room change at a time, visible while it runs; the list reloads after the server confirmed or refused it. */
+  private save(label: string, request: Observable<unknown>, done: string): void {
+    if (this.working()) {
+      return;
+    }
+    this.working.set(label);
+    this.error.set(null);
+    request.subscribe({
+      next: () => {
+        this.working.set(null);
+        this.snack.open(done, 'OK', { duration: 3000 });
+        this.load();
+      },
+      error: (e: unknown) => {
+        this.working.set(null);
+        const message = actionError(e);
+        this.error.set(message);
+        this.snack.open(message, 'OK', { duration: 8000 });
+        this.load();
+      },
+    });
   }
 }

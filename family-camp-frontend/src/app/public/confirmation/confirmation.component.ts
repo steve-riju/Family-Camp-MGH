@@ -2,12 +2,13 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { isConnectionError } from '../../core/api/api-error.interceptor';
 import { ApiError } from '../../core/api/api-response';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { SlowNoticeComponent } from '../../core/ui/slow-notice.component';
 import { BookingDraftService } from '../core/booking-draft.service';
 import { PublicApiService } from '../core/public-api.service';
 import { errorKey } from '../core/public-errors';
@@ -18,8 +19,8 @@ import { CampDatePipe, InrPipe } from '../core/public-format';
 @Component({
   selector: 'app-confirmation',
   standalone: true,
-  imports: [RouterLink, MatCardModule, MatButtonModule, MatIconModule, MatProgressBarModule, TranslateModule, InrPipe,
-    CampDatePipe, HelpContactsComponent],
+  imports: [RouterLink, MatCardModule, MatButtonModule, MatIconModule, TranslateModule, InrPipe,
+    CampDatePipe, HelpContactsComponent, BusyLabelComponent, SlowNoticeComponent],
   template: `
     <div class="page">
     @if (result(); as r) {
@@ -34,11 +35,9 @@ import { CampDatePipe, InrPipe } from '../core/public-format';
           @if (draft.lastVerify()) {
             <div class="pub-recheck pub-no-print">
               <button mat-flat-button class="cta" type="button" (click)="checkAgain()" [disabled]="checking()">
-                <mat-icon>refresh</mat-icon> {{ 'result.checkAgain' | translate }}
+                <app-busy [busy]="checking()" [busyText]="'state.checking' | translate"><mat-icon>refresh</mat-icon> {{ 'result.checkAgain' | translate }}</app-busy>
               </button>
-              @if (checking()) {
-                <mat-progress-bar mode="indeterminate" />
-              }
+              <app-slow-notice [active]="checking()" [after]="10000">{{ 'state.slowVerify' | translate }}</app-slow-notice>
               @if (checkMessage()) {
                 <p class="form-error" role="alert">{{ checkMessage()! | translate }}</p>
               }

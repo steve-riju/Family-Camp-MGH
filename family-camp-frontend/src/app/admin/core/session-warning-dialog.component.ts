@@ -7,6 +7,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ApiError } from '../../core/api/api-response';
 import { SessionInfo } from './admin.models';
 import { AdminAuthService } from './admin-auth.service';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 export type SessionWarningResult =
   | { kind: 'extended'; info: SessionInfo }
@@ -18,7 +19,7 @@ export type SessionWarningResult =
 @Component({
   selector: 'app-session-warning-dialog',
   standalone: true,
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatProgressBarModule, BusyLabelComponent],
   template: `
     <h2 mat-dialog-title id="session-warning-title" class="sess__title">Still there?</h2>
     <mat-dialog-content class="sess">
@@ -41,7 +42,7 @@ export type SessionWarningResult =
       <mat-dialog-actions class="sess__actions">
         <button mat-stroked-button type="button" (click)="end()" [disabled]="busy()">End Session</button>
         <button mat-flat-button color="primary" type="button" (click)="extend()" [disabled]="busy()" cdkFocusInitial>
-          Extend Session
+          <app-busy [busy]="busy()" busyText="Extending…">Extend Session</app-busy>
         </button>
       </mat-dialog-actions>
   `,

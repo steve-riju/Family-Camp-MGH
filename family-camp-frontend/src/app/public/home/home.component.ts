@@ -1,6 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -15,19 +14,20 @@ import { CampDatePipe, InrPipe, IstDateTimePipe, nextDay } from '../core/public-
 import { PoolAvailability, PublicPricing } from '../core/public.models';
 import { KolamComponent } from '../shell/kolam.component';
 import { LoadErrorComponent } from '../shell/load-error.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
 
 /** docs/03 §3 landing page. */
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, MatIconModule, MatProgressBarModule, TranslateModule, InrPipe, CampDatePipe, IstDateTimePipe,
+  imports: [RouterLink, MatIconModule, SkeletonComponent, TranslateModule, InrPipe, CampDatePipe, IstDateTimePipe,
     KolamComponent, LoadErrorComponent],
   template: `
     @if (!camp() && !error()) {
-      <mat-progress-bar mode="indeterminate" />
+      <div class="page"><app-skeleton kind="cards" [rows]="3" [label]="'state.loadingCamp' | translate" /></div>
     }
     @if (error()) {
-      <div class="page"><app-load-error [messageKey]="error()!" (retry)="reload()" /></div>
+      <div class="page"><app-load-error [messageKey]="error()!" [retrying]="retrying()" (retry)="reload()" /></div>
     }
     @if (camp(); as c) {
       <section class="hero">
@@ -145,6 +145,7 @@ export class HomeComponent implements OnInit {
   readonly pricing = signal<PublicPricing | null>(null);
   readonly availability = signal<PoolAvailability[]>([]);
   readonly loadError = signal<string | null>(null);
+  readonly retrying = signal(false);
   readonly error = computed(() => this.loadError() ?? this.campStore.error());
 
   readonly rates = computed(() => {
@@ -165,17 +166,22 @@ export class HomeComponent implements OnInit {
   }
 
   reload(): void {
-    this.loadError.set(null);
+    this.retrying.set(!!this.error());
     this.campStore.load().subscribe();
     forkJoin({
       pricing: this.api.pricing(),
       availability: this.api.availability().pipe(catchError(() => of([] as PoolAvailability[]))),
     }).subscribe({
       next: ({ pricing, availability }) => {
+        this.retrying.set(false);
+        this.loadError.set(null);
         this.pricing.set(pricing);
         this.availability.set(availability);
       },
-      error: (e) => this.loadError.set(errorKey(e)),
+      error: (e) => {
+        this.retrying.set(false);
+        this.loadError.set(errorKey(e));
+      },
     });
   }
 }

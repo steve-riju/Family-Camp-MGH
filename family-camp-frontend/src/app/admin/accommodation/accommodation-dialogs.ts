@@ -11,8 +11,10 @@ import { Observable } from 'rxjs';
 import { AdminApiService } from '../core/admin-api.service';
 import { Building, Floor, GenderPolicy, Room } from '../core/admin.models';
 import { applyServerErrors, serverError } from '../core/format';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
-const SHARED = [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSlideToggleModule];
+const SHARED = [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSlideToggleModule,
+  BusyLabelComponent];
 
 /** Runs the save call, keeps the dialog open on error (with field errors), closes with the result. */
 abstract class SavingDialog<T> {
@@ -71,7 +73,7 @@ export interface BuildingDialogData {
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">Save</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()"><app-busy [busy]="saving()" busyText="Saving…">Save</app-busy></button>
       </mat-dialog-actions>
     </form>
   `,
@@ -134,7 +136,7 @@ export interface FloorDialogData {
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">Save</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()"><app-busy [busy]="saving()" busyText="Saving…">Save</app-busy></button>
       </mat-dialog-actions>
     </form>
   `,
@@ -235,7 +237,7 @@ export interface RoomDialogData {
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Cancel</button>
         <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || overCapacity() || needsReason() || saving()">
-          Save
+          <app-busy [busy]="saving()" busyText="Saving…">Save</app-busy>
         </button>
       </mat-dialog-actions>
     </form>

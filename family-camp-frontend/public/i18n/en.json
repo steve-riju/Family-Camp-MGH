@@ -279,5 +279,30 @@
     "nav": "Policies",
     "englishOnly": "This document is available in English only.",
     "readBefore": "Please read before you pay:"
+  },
+  "state": {
+    "loading": "Loading…",
+    "loadingCamp": "Loading camp details…",
+    "loadingPage": "Loading this page…",
+    "loadTitle": "This page couldn't be loaded",
+    "offlineTitle": "You're offline",
+    "offlineAuto": "It will load again automatically when you're back online.",
+    "retrying": "Trying again…",
+    "searching": "Searching…",
+    "calculating": "Calculating your total…",
+    "reserving": "Reserving your booking…",
+    "openingPayment": "Opening secure payment…",
+    "verifying": "Confirming your payment…",
+    "checking": "Checking…",
+    "slowGeneral": "This is taking longer than usual. Please keep this page open.",
+    "slowBooking": "Still reserving your booking on a slow connection. Please wait: pressing the button again will not create a second booking.",
+    "slowVerify": "Still confirming your payment. This can take a minute on a slow connection. Keep this page open and do not pay again.",
+    "noBookingsTitle": "No bookings found",
+    "paySubmittedTitle": "Your payment was submitted",
+    "paySubmittedText": "Razorpay returned a payment for this booking and we are still confirming it. Do not pay again.",
+    "paySubmittedNext": "Check the status below. A confirmed booking also appears in Find my booking within a few minutes. If it still does not appear after 15 minutes, contact the organisers.",
+    "checkStatus": "Check payment status",
+    "offlineAction": "You're offline. Reconnect to the internet, then try again. Nothing was sent.",
+    "searchFailedTitle": "The search didn't finish"
   }
 }

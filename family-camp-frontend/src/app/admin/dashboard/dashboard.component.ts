@@ -8,6 +8,9 @@ import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
 import { DashboardPoolNight, DashboardSummary } from '../core/admin.models';
 import { IstPipe, PaisePipe } from '../core/format';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
 
 interface Attention {
   count: number;
@@ -52,19 +55,26 @@ const NOTIFICATION_LABEL: Record<string, string> = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, PaisePipe, IstPipe],
+  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, PaisePipe, IstPipe,
+    SkeletonComponent, StatePanelComponent],
   template: `
     <div class="page-header">
       <h1>Dashboard</h1>
       <div class="dash-updated">
         @if (data(); as d) { <span>Updated {{ d.generatedAt | ist }}</span> }
-        <button mat-icon-button type="button" aria-label="Refresh" matTooltip="Refresh" (click)="load()" [disabled]="loading()">
-          <mat-icon>refresh</mat-icon>
+        <button mat-icon-button type="button" [attr.aria-label]="loading() ? 'Refreshing…' : 'Refresh'" matTooltip="Refresh" (click)="load()" [disabled]="loading()">
+          <mat-icon [class.dash-spin]="loading()">refresh</mat-icon>
         </button>
       </div>
     </div>
-    @if (loading() && !data()) { <mat-progress-bar mode="indeterminate" /> }
-    @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+    @if (loading() && !data()) {
+      <app-skeleton kind="stats" [rows]="4" label="Loading the dashboard…" />
+      <app-skeleton kind="cards" [rows]="2" label="Loading the dashboard…" />
+    }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="data() ? 'Showing the figures from ' + (data()!.generatedAt | ist) + '. ' + le.message : le.message"
+        [retryable]="le.retryable" [retrying]="loading()" (retry)="load()" />
+    }
 
     @if (data(); as d) {
       <section class="dash-attention" [attr.data-level]="topLevel()" aria-labelledby="attention-h">
@@ -218,7 +228,7 @@ export class DashboardComponent implements OnInit {
 
   readonly data = signal<DashboardSummary | null>(null);
   readonly loading = signal(false);
-  readonly error = signal<string | null>(null);
+  readonly loadError = signal<ErrorView | null>(null);
 
   readonly nights = computed(() => {
     const byNight = new Map<string, DashboardPoolNight[]>();
@@ -259,14 +269,14 @@ export class DashboardComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.api.getDashboardSummary().subscribe({
       next: (d) => {
         this.data.set(d);
         this.loading.set(false);
       },
       error: (e: unknown) => {
-        this.error.set(e instanceof ApiError ? e.message : 'The dashboard could not be loaded. Try again.');
+        this.loadError.set(errorView(e, 'The dashboard'));
         this.loading.set(false);
       },
     });

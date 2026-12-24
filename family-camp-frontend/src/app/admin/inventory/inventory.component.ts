@@ -7,6 +7,10 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AdminApiService } from '../core/admin-api.service';
 import { InventorySummary, PoolSummary } from '../core/admin.models';
 import { applyServerErrors } from '../core/format';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 const POOL_LABELS: Record<string, string> = {
   'BED/FAMILY': 'Beds (family rooms)',
@@ -18,19 +22,23 @@ const POOL_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-inventory',
   standalone: true,
-  imports: [MatCardModule, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [MatCardModule, MatButtonModule, MatIconModule, MatProgressBarModule, SkeletonComponent, StatePanelComponent,
+    BusyLabelComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">Inventory</h1>
       <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()">
-        <mat-icon>refresh</mat-icon> Refresh
+        <app-busy [busy]="loading()" busyText="Refreshing…"><mat-icon>refresh</mat-icon> Refresh</app-busy>
       </button>
     </div>
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
+@if (loading() && !(summary())) {
+      <app-skeleton kind="cards" [rows]="2" label="Loading inventory…" />
+    } @else if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading inventory…" />
     }
-    @if (error()) {
-      <p class="form-error" role="alert">{{ error() }}</p>
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
     }
     @if (summary(); as s) {
       @if (!s.consistent) {
@@ -76,6 +84,7 @@ export class InventoryComponent implements OnInit {
 
   readonly summary = signal<InventorySummary | null>(null);
   readonly loading = signal(false);
+  readonly loadError = signal<ErrorView | null>(null);
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -84,7 +93,7 @@ export class InventoryComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.api.getInventorySummary().subscribe({
       next: (s) => {
         this.loading.set(false);
@@ -92,7 +101,7 @@ export class InventoryComponent implements OnInit {
       },
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(applyServerErrors(null, e));
+        this.loadError.set(errorView(e, 'Inventory'));
       },
     });
   }

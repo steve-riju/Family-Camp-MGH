@@ -10,6 +10,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { AdminApiService } from '../core/admin-api.service';
 import { BookingCancelInput, BookingDetail, ChangePreview, ChangeResult } from '../core/admin.models';
 import { PaisePipe, applyServerErrors } from '../core/format';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 /**
  * D9 cancellation of a whole booking or some participants (docs/05 §9). Preview first; the places and rooms are
@@ -18,7 +19,7 @@ import { PaisePipe, applyServerErrors } from '../core/format';
 @Component({
   selector: 'app-cancel-booking-dialog',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatRadioModule, PaisePipe],
+  imports: [FormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatRadioModule, PaisePipe, BusyLabelComponent],
   template: `
     <h2 mat-dialog-title>Cancel {{ whole ? 'booking' : 'participants' }} {{ data.reference }}</h2>
     <mat-dialog-content>
@@ -57,10 +58,10 @@ import { PaisePipe, applyServerErrors } from '../core/format';
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>Keep booking</button>
       @if (!preview()) {
-        <button mat-stroked-button type="button" (click)="runPreview()" [disabled]="busy() || (!whole && !picked.size)">Preview</button>
+        <button mat-stroked-button type="button" (click)="runPreview()" [disabled]="busy() || (!whole && !picked.size)"><app-busy [busy]="busy()" busyText="Calculating…">Preview</app-busy></button>
       } @else {
         <button mat-flat-button color="warn" type="button" (click)="apply()" [disabled]="busy() || !reason.trim()">
-          {{ whole ? 'Cancel booking' : 'Cancel ' + picked.size + (picked.size === 1 ? ' participant' : ' participants') }}
+          <app-busy [busy]="busy()" busyText="Cancelling…">{{ whole ? 'Cancel booking' : 'Cancel ' + picked.size + (picked.size === 1 ? ' participant' : ' participants') }}</app-busy>
         </button>
       }
     </mat-dialog-actions>

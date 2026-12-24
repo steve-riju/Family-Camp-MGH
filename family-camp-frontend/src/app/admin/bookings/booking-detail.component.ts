@@ -15,6 +15,13 @@ import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.c
 import { ChangeRefundDialogComponent, ManualCollectionDialogComponent, RefundProcessedDialogComponent } from '../payments/money-dialogs.component';
 import { CancelBookingDialogComponent } from './cancel-booking-dialog.component';
 import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel } from '../core/labels';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { WorkStatusComponent } from '../../core/ui/work-status.component';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { actionError } from '../core/error-view';
+import { Observable } from 'rxjs';
 
 /**
  * docs/03 §8 / docs/06 §4 booking detail, with D9 edit and cancel entry points and the recorded differences
@@ -24,10 +31,18 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
 @Component({
   selector: 'app-booking-detail',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, IstPipe, PaisePipe],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, IstPipe, PaisePipe,
+    SkeletonComponent, StatePanelComponent, WorkStatusComponent, BusyLabelComponent],
   template: `
     <a mat-button routerLink="/admin/bookings" class="bd-back"><mat-icon>arrow_back</mat-icon> Bookings</a>
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+@if (loading() && !b()) {
+      <app-skeleton kind="cards" [rows]="3" label="Loading the booking…" />
+    } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading the booking…" /> }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
+    }
+    <app-work-status [label]="working()" />
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (b(); as d) {
@@ -44,7 +59,7 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
       @if (d.bookingStatus === 'CONFIRMED') {
         <div class="bd-actions bd-change-actions">
           <a mat-flat-button color="primary" [routerLink]="['/admin/bookings', d.reference, 'edit']"><mat-icon>edit</mat-icon> Edit booking</a>
-          <button mat-stroked-button type="button" (click)="cancel(d)"><mat-icon>event_busy</mat-icon> Cancel…</button>
+          <button mat-stroked-button type="button" (click)="cancel(d)" [disabled]="!!working()"><mat-icon>event_busy</mat-icon> Cancel…</button>
         </div>
       }
 
@@ -72,7 +87,7 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
           </dl>
           @if (!contact()) {
             <button mat-stroked-button type="button" (click)="reveal()" [disabled]="revealing()">
-              <mat-icon>visibility</mat-icon> Show full contact details
+              <app-busy [busy]="revealing()" busyText="Loading contact details…"><mat-icon>visibility</mat-icon> Show full contact details</app-busy>
             </button>
             <p class="muted bd-note">Each time contact details are shown, it is recorded in the audit log.</p>
           } @else {
@@ -126,7 +141,7 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
                   <mat-icon aria-hidden="true">content_copy</mat-icon>
                   <span>Possible duplicate: <strong>{{ w.otherName }}</strong>, {{ w.otherAge }} years, {{ w.otherChurch }}, {{ w.otherPlace }}
                     in <a [routerLink]="['/admin/bookings', w.otherReference]">{{ w.otherReference }}</a> ({{ statusLabel(w.otherBookingStatus) }})</span>
-                  <button mat-button type="button" (click)="notDuplicate(w)">Not a duplicate</button>
+                  <button mat-button type="button" (click)="notDuplicate(w)" [disabled]="!!working()">Not a duplicate</button>
                 </div>
               }
               <dl class="bd-dl">
@@ -175,11 +190,11 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
                 @if (m.outstanding > 0) {
                   <span class="bd-actions">
                     @if (m.settlementStatus === 'PENDING_COLLECTION') {
-                      <button mat-stroked-button type="button" (click)="collectFor(d.reference, m)">Record collection</button>
+                      <button mat-stroked-button type="button" (click)="collectFor(d.reference, m)" [disabled]="!!working()">Record collection</button>
                     } @else {
-                      <button mat-stroked-button type="button" (click)="refundFor(d.reference, m)">Record refund</button>
+                      <button mat-stroked-button type="button" (click)="refundFor(d.reference, m)" [disabled]="!!working()">Record refund</button>
                     }
-                    <button mat-button type="button" (click)="waive(m)">Waive</button>
+                    <button mat-button type="button" (click)="waive(m)" [disabled]="!!working()">Waive</button>
                   </span>
                 }
               </li>
@@ -220,7 +235,7 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
         <div class="bd-section-head">
           <h2 class="dash-h">Refunds and manual collections</h2>
           @if (d.bookingStatus === 'CONFIRMED' || d.bookingStatus === 'PAYMENT_REVIEW') {
-            <button mat-stroked-button type="button" (click)="recordCollection(d.reference)"><mat-icon>add</mat-icon> Record collection</button>
+            <button mat-stroked-button type="button" (click)="recordCollection(d.reference)" [disabled]="!!working()"><mat-icon>add</mat-icon> Record collection</button>
           }
         </div>
         @if (!d.refunds.length && !d.manualCollections.length) { <p class="muted">None recorded.</p> }
@@ -233,7 +248,7 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
           @for (r of d.refunds; track r.id) {
             <li><span>Refund {{ r.amountPaise | paise }}, {{ human(r.method) }}@if (r.reference) { <span class="bd-mono"> {{ r.reference }}</span> }</span>
               <span class="chip" [class.chip--ok]="r.status === 'PROCESSED'" [class.chip--wait]="r.status === 'PENDING'">{{ r.status === 'PENDING' ? 'To be made' : human(r.status) }}</span>
-              @if (r.status === 'PENDING') { <button mat-stroked-button type="button" (click)="markProcessed(r)">Mark as made</button> }
+              @if (r.status === 'PENDING') { <button mat-stroked-button type="button" (click)="markProcessed(r)" [disabled]="!!working()">Mark as made</button> }
               @else if (r.processedAt) { <span class="muted">{{ r.processedAt | ist }}</span> }
               <span class="bd-reason">{{ r.reason }}</span></li>
           }
@@ -252,7 +267,7 @@ import { bookingStatusLabel, dayMonth, humanize, paymentStatusLabel, poolLabel }
                 <span class="muted">{{ (e.sentAt ?? e.createdAt) | ist }}</span>
                 @if (e.lastError) { <small class="bd-email-error">{{ e.lastError }}</small> }
                 @if (e.status === 'FAILED' || e.status === 'DEAD') {
-                  <button mat-button type="button" (click)="retryEmail(e.id)">Retry</button>
+                  <button mat-button type="button" (click)="retryEmail(e.id)" [disabled]="!!working()">Retry</button>
                 }</li>
             }
           </ul>
@@ -286,6 +301,9 @@ export class BookingDetailComponent implements OnInit {
   readonly loading = signal(false);
   readonly revealing = signal(false);
   readonly error = signal<string | null>(null);
+  readonly loadError = signal<ErrorView | null>(null);
+  /** Label of the save in progress (null when idle). */
+  readonly working = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -293,6 +311,7 @@ export class BookingDetailComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.api.getBooking(this.reference()).subscribe({
       next: (d) => {
         this.b.set(d);
@@ -305,7 +324,9 @@ export class BookingDetailComponent implements OnInit {
       },
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(e instanceof ApiError && e.status === 404 ? 'No booking with this reference.' : 'The booking could not be loaded.');
+        this.loadError.set(e instanceof ApiError && e.status === 404
+          ? { kind: 'no-results', heading: 'No booking with this reference', message: 'Check the reference, or search for the family in the bookings list.', retryable: false }
+          : errorView(e, 'The booking'));
       },
     });
   }
@@ -314,9 +335,9 @@ export class BookingDetailComponent implements OnInit {
     this.revealing.set(true);
     this.api.revealContact(this.reference()).subscribe({
       next: (c) => this.contact.set(c),
-      error: () => {
+      error: (e: unknown) => {
         this.revealing.set(false);
-        this.error.set('Contact details could not be shown.');
+        this.error.set(`Contact details could not be shown. ${actionError(e)}`);
       },
     });
   }
@@ -325,13 +346,7 @@ export class BookingDetailComponent implements OnInit {
     this.dialog.open(ManualCollectionDialogComponent, { data: reference, width: '560px', maxWidth: '95vw' }).afterClosed()
       .subscribe((body?: ManualCollectionInput) => {
         if (body) {
-          this.api.recordManualCollection(reference, body).subscribe({
-            next: () => {
-              this.snack.open('Collection recorded.', 'OK', { duration: 3000 });
-              this.load();
-            },
-            error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
-          });
+          this.save('Recording collection…', this.api.recordManualCollection(reference, body), 'Collection recorded.');
         }
       });
   }
@@ -340,13 +355,7 @@ export class BookingDetailComponent implements OnInit {
     this.dialog.open(RefundProcessedDialogComponent, { data: r, width: '480px', maxWidth: '95vw' }).afterClosed()
       .subscribe((body) => {
         if (body) {
-          this.api.markRefundProcessed(r.id, body).subscribe({
-            next: () => {
-              this.snack.open('Refund marked as made.', 'OK', { duration: 3000 });
-              this.load();
-            },
-            error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
-          });
+          this.save('Marking refund as made…', this.api.markRefundProcessed(r.id, body), 'Refund marked as made.');
         }
       });
   }
@@ -366,10 +375,7 @@ export class BookingDetailComponent implements OnInit {
       data: { reference, modificationId: m.id, amountPaise: m.outstanding }, width: '560px', maxWidth: '95vw',
     }).afterClosed().subscribe((body?: ManualCollectionInput) => {
       if (body) {
-        this.api.recordManualCollection(reference, body).subscribe({
-          next: () => this.done('Collection recorded.'),
-          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
-        });
+        this.save('Recording collection…', this.api.recordManualCollection(reference, body), 'Collection recorded.');
       }
     });
   }
@@ -379,10 +385,7 @@ export class BookingDetailComponent implements OnInit {
       data: { reference, modificationId: m.id, amountPaise: m.outstanding }, width: '560px', maxWidth: '95vw',
     }).afterClosed().subscribe((body?: { modificationId: number; refund: RefundInput; reason: string }) => {
       if (body) {
-        this.api.recordChangeRefund(reference, body).subscribe({
-          next: () => this.done('Refund recorded.'),
-          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
-        });
+        this.save('Recording refund…', this.api.recordChangeRefund(reference, body), 'Refund recorded.');
       }
     });
   }
@@ -395,10 +398,7 @@ export class BookingDetailComponent implements OnInit {
     };
     this.dialog.open(ReasonDialogComponent, { data, width: '480px', maxWidth: '95vw' }).afterClosed().subscribe((reason?: string) => {
       if (reason) {
-        this.api.waiveDifference(m.id, { version: m.version, reason }).subscribe({
-          next: () => this.done('Difference waived.'),
-          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
-        });
+        this.save('Waiving the difference…', this.api.waiveDifference(m.id, { version: m.version, reason }), 'Difference waived.');
       }
     });
   }
@@ -415,17 +415,36 @@ export class BookingDetailComponent implements OnInit {
     };
     this.dialog.open(ReasonDialogComponent, { data, width: '480px', maxWidth: '95vw' }).afterClosed().subscribe((reason?: string) => {
       if (reason) {
-        this.api.dismissDuplicate({ participantId: w.participantId, otherParticipantId: w.otherParticipantId, reason }).subscribe({
-          next: () => this.done('Marked as not a duplicate.'),
-          error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
-        });
+        this.save('Saving…', this.api.dismissDuplicate({ participantId: w.participantId, otherParticipantId: w.otherParticipantId, reason }),
+          'Marked as not a duplicate.');
       }
     });
   }
 
-  private done(message: string): void {
-    this.snack.open(message, 'OK', { duration: 3000 });
-    this.load();
+
+  /**
+   * Runs a save chosen in a dialog: one at a time, visible while it runs, success only after the server
+   * confirmed it. Failures say whether anything was saved (actionError) and stay visible in a snackbar.
+   */
+  private save(label: string, request: Observable<unknown>, doneMessage: string): void {
+    if (this.working()) {
+      return;
+    }
+    this.working.set(label);
+    this.error.set(null);
+    request.subscribe({
+      next: () => {
+        this.working.set(null);
+        this.snack.open(doneMessage, 'OK', { duration: 3000 });
+        this.load();
+      },
+      error: (e: unknown) => {
+        this.working.set(null);
+        const message = actionError(e);
+        this.error.set(message);
+        this.snack.open(message, 'OK', { duration: 8000 });
+      },
+    });
   }
 
   modLabel(type: Modification['type']): string {
@@ -448,13 +467,7 @@ export class BookingDetailComponent implements OnInit {
   }
 
   retryEmail(id: number): void {
-    this.api.retryEmail(this.reference(), id).subscribe({
-      next: () => {
-        this.snack.open('Email queued again.', 'OK', { duration: 3000 });
-        this.load();
-      },
-      error: (e: unknown) => this.snack.open(applyServerErrors(null, e), 'OK', { duration: 5000 }),
-    });
+    this.save('Queueing the email again…', this.api.retryEmail(this.reference(), id), 'Email queued again.');
   }
 
   queuedEmails(): boolean {

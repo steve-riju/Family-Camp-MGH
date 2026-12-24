@@ -22,6 +22,13 @@ import {
 } from '../core/admin.models';
 import { applyServerErrors, formatIst, formatPaise } from '../core/format';
 import { dayMonth, saveBlob } from '../core/labels';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { SlowNoticeComponent } from '../../core/ui/slow-notice.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { isConnectionError } from '../../core/api/api-error.interceptor';
+import { ApiError } from '../../core/api/api-response';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Rows shown per section before "Show all"; the full set is always in the export. */
@@ -35,14 +42,20 @@ export const PREVIEW_ROWS = 100;
   selector: 'app-reports',
   standalone: true,
   imports: [FormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressBarModule, MatSelectModule],
+    MatProgressBarModule, MatSelectModule, SkeletonComponent, StatePanelComponent, BusyLabelComponent, SlowNoticeComponent],
   template: `
     @if (!code()) {
       <div class="page-header"><h1>Reports</h1></div>
       <p class="muted rp-lead">Figures come straight from the bookings. Unpaid checkouts are never counted.
         Every download is recorded in the audit log.</p>
-      @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-      @if (!catalog()) { <mat-progress-bar mode="indeterminate" /> }
+      @if (!catalog()) {
+        @if (catalogError(); as le) {
+          <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+            [retrying]="catalogLoading()" (retry)="loadCatalog()" />
+        } @else {
+          <app-skeleton kind="cards" [rows]="3" label="Loading reports…" />
+        }
+      }
       @for (g of groups(); track g.name) {
         <section class="rp-group">
           <h2 class="dash-h">{{ g.name }}</h2>
@@ -62,9 +75,9 @@ export const PREVIEW_ROWS = 100;
         <h1>{{ info()?.title ?? 'Report' }}</h1>
         <div class="rp-actions">
           <button mat-stroked-button type="button" (click)="download('xlsx')" [disabled]="!report() || busy()">
-            <mat-icon>download</mat-icon> Excel</button>
+            <app-busy [busy]="exporting() === 'xlsx'" busyText="Exporting…"><mat-icon>download</mat-icon> Excel</app-busy></button>
           <button mat-stroked-button type="button" (click)="download('csv')" [disabled]="!report() || busy()">
-            <mat-icon>download</mat-icon> CSV</button>
+            <app-busy [busy]="exporting() === 'csv'" busyText="Exporting…"><mat-icon>download</mat-icon> CSV</app-busy></button>
         </div>
       </div>
       @if (info(); as i) { <p class="muted rp-lead">{{ i.description }}</p> }
@@ -142,7 +155,12 @@ export const PREVIEW_ROWS = 100;
         </div>
       }
 
-      @if (busy()) { <mat-progress-bar mode="indeterminate" /> }
+      @if (busy() && !report() && !exporting()) {
+        <app-skeleton kind="table" [rows]="6" [columns]="4" label="Running the report…" />
+      } @else if (busy()) {
+        <mat-progress-bar mode="indeterminate" [attr.aria-label]="exporting() ? 'Exporting…' : 'Updating the report…'" />
+      }
+      <app-slow-notice [active]="busy()">{{ exporting() ? 'Still preparing the file. Large reports can take up to a minute.' : 'This report is taking longer than usual. Please wait.' }}</app-slow-notice>
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
       @if (report(); as r) {
@@ -236,17 +254,32 @@ export class ReportsComponent implements OnInit {
     });
   }
 
+  readonly catalogError = signal<ErrorView | null>(null);
+  readonly catalogLoading = signal(false);
+  /** Format being exported (null when idle). */
+  readonly exporting = signal<'xlsx' | 'csv' | null>(null);
+
   ngOnInit(): void {
+    this.loadCatalog();
+    this.search$.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+  }
+
+  loadCatalog(): void {
+    this.catalogLoading.set(true);
+    this.catalogError.set(null);
     this.api.getReportCatalog().subscribe({
       next: (c) => {
+        this.catalogLoading.set(false);
         this.catalog.set(c);
         if (this.code() && !this.info()) {
           void this.router.navigate(['/admin/reports']);
         }
       },
-      error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
+      error: (e: unknown) => {
+        this.catalogLoading.set(false);
+        this.catalogError.set(errorView(e, 'Reports'));
+      },
     });
-    this.search$.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
   }
 
   has(filter: string): boolean {
@@ -279,15 +312,24 @@ export class ReportsComponent implements OnInit {
     if (!code) {
       return;
     }
+    if (this.busy()) {
+      return;
+    }
     this.busy.set(true);
+    this.exporting.set(format);
+    this.error.set('');
     this.api.exportReport(code, this.filters, format).subscribe({
       next: (res) => {
         this.busy.set(false);
+        this.exporting.set(null);
         saveBlob(res.body as Blob, res.headers.get('Content-Disposition'), `family-camp-${code}.${format}`);
       },
-      error: () => {
+      error: (e: unknown) => {
         this.busy.set(false);
-        this.error.set('The download could not be created. Check the filters and try again.');
+        this.exporting.set(null);
+        this.error.set(e instanceof ApiError && isConnectionError(e)
+          ? `The file could not be downloaded. ${errorView(e, 'Report').message}`
+          : 'The download could not be created. Check the filters and try again.');
       },
     });
   }

@@ -12,6 +12,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 
 import { AdminAuthService } from '../core/admin-auth.service';
+import { NetworkStatusService } from '../../core/ui/network-status.service';
 import { AdminConnectionService } from '../core/admin-connection.service';
 import { SessionTimeoutService } from '../core/session-timeout.service';
 import { NotificationCountsService } from '../core/notification-counts.service';
@@ -71,7 +72,12 @@ import { NotificationCountsService } from '../core/notification-counts.service';
             <button mat-menu-item type="button" (click)="logout()"><mat-icon>logout</mat-icon><span>Sign out</span></button>
           </mat-menu>
         </mat-toolbar>
-        @if (connection.down()) {
+        @if (!network.online()) {
+          <div class="admin-banner admin-banner--net" role="alert">
+            <mat-icon aria-hidden="true">wifi_off</mat-icon>
+            <span>You're offline. Nothing can be saved until your internet connection is back; pages reload automatically when it returns.</span>
+          </div>
+        } @else if (connection.down()) {
           <div class="admin-banner admin-banner--offline" role="alert">
             <mat-icon aria-hidden="true">cloud_off</mat-icon>
             <span>We can't reach the server right now. Your session is still active; check your connection and try again.</span>
@@ -95,6 +101,7 @@ export class AdminShellComponent {
   readonly auth = inject(AdminAuthService);
   readonly counts = inject(NotificationCountsService);
   readonly connection = inject(AdminConnectionService);
+  readonly network = inject(NetworkStatusService);
   private readonly session = inject(SessionTimeoutService);
 
   readonly isHandset = toSignal(

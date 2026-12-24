@@ -8,6 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 import { AdminAuthService } from '../core/admin-auth.service';
 import { applyServerErrors, serverError } from '../core/format';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 const MIN = 8;
 const MAX = 128;
@@ -22,7 +23,7 @@ function matchesNew(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule, BusyLabelComponent],
   template: `
     <h1 class="page-title">Profile and password</h1>
     <div class="acc">
@@ -40,9 +41,6 @@ function matchesNew(group: AbstractControl): ValidationErrors | null {
       <section class="acc-card" aria-labelledby="pw-title">
         <h2 id="pw-title" class="acc-title">Change password</h2>
         <p class="muted acc-sub">After the change, your other signed-in browsers and devices are signed out. This one stays signed in.</p>
-        @if (busy()) {
-          <mat-progress-bar mode="indeterminate" />
-        }
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Current password</mat-label>
@@ -77,7 +75,9 @@ function matchesNew(group: AbstractControl): ValidationErrors | null {
             <p class="acc-done" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> Password changed. Your other sessions have been signed out.</p>
           }
           <div class="acc-actions">
-            <button mat-flat-button color="primary" type="submit" [disabled]="busy()">Change password</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="busy()">
+              <app-busy [busy]="busy()" busyText="Changing password…">Change password</app-busy>
+            </button>
           </div>
         </form>
       </section>

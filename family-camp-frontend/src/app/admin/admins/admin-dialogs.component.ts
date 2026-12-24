@@ -11,12 +11,13 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AdminApiService } from '../core/admin-api.service';
 import { AdminAccount } from '../core/admin.models';
 import { applyServerErrors, serverError } from '../core/format';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 /** Add administrator. The password is never entered here: the server applies the shared initial password. */
 @Component({
   selector: 'app-add-admin-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressBarModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressBarModule, BusyLabelComponent],
   template: `
     <h2 mat-dialog-title>Add administrator</h2>
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -56,7 +57,7 @@ import { applyServerErrors, serverError } from '../core/format';
       }
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="busy()">Add administrator</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="busy()"><app-busy [busy]="busy()" busyText="Adding…">Add administrator</app-busy></button>
       </mat-dialog-actions>
     </form>
   `,
@@ -101,7 +102,7 @@ export class AddAdminDialogComponent {
 @Component({
   selector: 'app-remove-admin-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressBarModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressBarModule, BusyLabelComponent],
   template: `
     <h2 mat-dialog-title>Remove administrator?</h2>
     <form [formGroup]="form" (ngSubmit)="remove()" novalidate>
@@ -135,7 +136,7 @@ export class AddAdminDialogComponent {
       }
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
-        <button mat-flat-button color="warn" type="submit" [disabled]="!confirmed() || busy()">Remove access</button>
+        <button mat-flat-button color="warn" type="submit" [disabled]="!confirmed() || busy()"><app-busy [busy]="busy()" busyText="Removing…">Remove access</app-busy></button>
       </mat-dialog-actions>
     </form>
   `,

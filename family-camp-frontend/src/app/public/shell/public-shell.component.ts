@@ -1,10 +1,11 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { AppLanguage, LanguageService } from '../../core/i18n/language.service';
+import { NetworkStatusService } from '../../core/ui/network-status.service';
 import { CampStore } from '../core/camp.store';
 import { HelpContactsComponent } from './help-contacts.component';
 
@@ -55,21 +56,13 @@ import { HelpContactsComponent } from './help-contacts.component';
 export class PublicShellComponent implements OnInit {
   private readonly language = inject(LanguageService);
   private readonly campStore = inject(CampStore);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly network = inject(NetworkStatusService);
 
   /** Browser-reported connectivity; requests still decide (the server may be unreachable while "online"). */
-  readonly offline = signal(typeof navigator !== 'undefined' && navigator.onLine === false);
+  readonly offline = computed(() => !this.network.online());
 
   ngOnInit(): void {
     this.campStore.load().subscribe();
-    const online = () => this.offline.set(false);
-    const offline = () => this.offline.set(true);
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    this.destroyRef.onDestroy(() => {
-      window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
-    });
   }
 
   other(): AppLanguage {

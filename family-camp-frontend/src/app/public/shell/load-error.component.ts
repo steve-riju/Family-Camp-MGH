@@ -1,29 +1,27 @@
 import { Component, computed, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 
-const CONNECTION_KEYS = ['errors.OFFLINE', 'errors.NETWORK_ERROR', 'errors.TIMEOUT', 'errors.SERVICE_UNAVAILABLE'];
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
 
-/** Failed page load: explains what went wrong (by translation key) and offers a retry. */
+/**
+ * Failed page load on the public site: explains what went wrong (by translation key) and offers a retry.
+ * Offline failures retry automatically when the connection returns (reads only; never a form submit).
+ */
 @Component({
   selector: 'app-load-error',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, TranslateModule],
+  imports: [TranslateModule, StatePanelComponent],
   template: `
-    <section class="load-error" role="alert">
-      <mat-icon class="load-error__icon" aria-hidden="true">{{ icon() }}</mat-icon>
-      <p class="load-error__msg">{{ messageKey() | translate }}</p>
-      <button mat-flat-button class="cta" type="button" (click)="retry.emit()">
-        <mat-icon>refresh</mat-icon> {{ 'errors.retry' | translate }}
-      </button>
-    </section>
+    <app-state-panel [kind]="offline() ? 'offline' : 'error'"
+      [heading]="(offline() ? 'state.offlineTitle' : 'state.loadTitle') | translate"
+      [message]="(messageKey() | translate) + (offline() ? ' ' + ('state.offlineAuto' | translate) : '')"
+      [retryLabel]="'errors.retry' | translate" [retryingText]="'state.retrying' | translate"
+      [retrying]="retrying()" (retry)="retry.emit()" />
   `,
 })
 export class LoadErrorComponent {
   readonly messageKey = input.required<string>();
+  readonly retrying = input(false);
   readonly retry = output<void>();
-  readonly icon = computed(() =>
-    this.messageKey() === 'errors.OFFLINE' ? 'wifi_off' : CONNECTION_KEYS.includes(this.messageKey()) ? 'cloud_off' : 'error_outline',
-  );
+  readonly offline = computed(() => this.messageKey() === 'errors.OFFLINE');
 }

@@ -9,6 +9,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AdminApiService } from '../core/admin-api.service';
 import { BookingFilters } from '../core/admin.models';
 import { saveBlob } from '../core/labels';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { SlowNoticeComponent } from '../../core/ui/slow-notice.component';
 
 export interface ExportDialogData {
   filters: BookingFilters;
@@ -19,7 +21,7 @@ export interface ExportDialogData {
 @Component({
   selector: 'app-export-dialog',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatIconModule, MatProgressBarModule],
+  imports: [FormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatIconModule, MatProgressBarModule, BusyLabelComponent, SlowNoticeComponent],
   template: `
     <h2 mat-dialog-title>Export to Excel</h2>
     <mat-dialog-content>
@@ -34,13 +36,14 @@ export interface ExportDialogData {
       } @else {
         <p class="muted">Mobile numbers are masked (last 4 digits). Every export is recorded in the audit log.</p>
       }
-      @if (busy()) { <mat-progress-bar mode="indeterminate" /> }
+      @if (busy()) { <mat-progress-bar mode="indeterminate" aria-label="Exporting…" /> }
+      <app-slow-notice [active]="busy()">Still preparing the file. Large exports can take up to a minute.</app-slow-notice>
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
       <button mat-flat-button color="primary" type="button" (click)="download()" [disabled]="busy() || !data.total">
-        <mat-icon>download</mat-icon> Download .xlsx
+        <app-busy [busy]="busy()" busyText="Exporting…"><mat-icon>download</mat-icon> Download .xlsx</app-busy>
       </button>
     </mat-dialog-actions>
   `,

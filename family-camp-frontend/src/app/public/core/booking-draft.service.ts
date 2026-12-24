@@ -10,10 +10,16 @@ interface DraftState {
   keyBody: string | null;
   checkout: Checkout | null;
   verification: Verification | null;
+  /**
+   * Booking reference whose Razorpay checkout reported a payment that the backend has not decided yet. Survives a
+   * refresh so the payment page never offers "Pay" again while that payment's outcome is unknown. Only the
+   * reference is stored, never payment ids or signatures.
+   */
+  paymentSubmittedFor: string | null;
 }
 
 const STORAGE_KEY = 'fc.booking';
-const EMPTY: DraftState = { request: null, quote: null, idempotencyKey: null, keyBody: null, checkout: null, verification: null };
+const EMPTY: DraftState = { request: null, quote: null, idempotencyKey: null, keyBody: null, checkout: null, verification: null, paymentSubmittedFor: null };
 
 /**
  * The in-progress public booking, kept for this browser tab only (sessionStorage) so a refresh does not
@@ -28,6 +34,7 @@ export class BookingDraftService {
   readonly quote = computed(() => this.state().quote);
   readonly checkout = computed(() => this.state().checkout);
   readonly verification = computed(() => this.state().verification);
+  readonly paymentSubmittedFor = computed(() => this.state().paymentSubmittedFor);
 
   setRequest(request: BookingRequest): void {
     this.patch({ request, quote: null });
@@ -41,8 +48,16 @@ export class BookingDraftService {
     this.patch({ checkout });
   }
 
+  /** A decided result (confirmed, under review or failed) ends the "payment submitted" guard; pending keeps it. */
   setVerification(verification: Verification): void {
-    this.patch({ verification });
+    const decided = verification.result !== 'PAYMENT_PENDING';
+    this.patch(decided && this.state().paymentSubmittedFor === verification.bookingReference
+      ? { verification, paymentSubmittedFor: null }
+      : { verification });
+  }
+
+  markPaymentSubmitted(reference: string): void {
+    this.patch({ paymentSubmittedFor: reference });
   }
 
   /**
@@ -68,7 +83,7 @@ export class BookingDraftService {
 
   /** Start a new booking but keep the contact and participants for editing. */
   resetPayment(): void {
-    this.patch({ checkout: null, verification: null, idempotencyKey: null, keyBody: null });
+    this.patch({ checkout: null, verification: null, idempotencyKey: null, keyBody: null, paymentSubmittedFor: null });
   }
 
   clear(): void {

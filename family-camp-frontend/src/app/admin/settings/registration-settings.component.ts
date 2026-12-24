@@ -14,6 +14,13 @@ import { AdminApiService } from '../core/admin-api.service';
 import { CampSettings, RegistrationState } from '../core/admin.models';
 import { IstPipe, applyServerErrors, inputToIstLocal, istIsoToInput, serverError } from '../core/format';
 import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { WorkStatusComponent } from '../../core/ui/work-status.component';
+import { actionError } from '../core/error-view';
+import { ApiError } from '../../core/api/api-response';
 
 const STATE_LABELS: Record<RegistrationState, string> = {
   OPEN: 'Open',
@@ -39,12 +46,23 @@ const STATE_LABELS: Record<RegistrationState, string> = {
     MatProgressBarModule,
     MatSnackBarModule,
     IstPipe,
+    SkeletonComponent,
+    StatePanelComponent,
+    BusyLabelComponent,
+    WorkStatusComponent,
   ],
   template: `
     <h1 class="page-title">Registration</h1>
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
+@if (loading() && !(settings())) {
+      <app-skeleton kind="cards" [rows]="2" label="Loading registration settings…" />
+    } @else if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading registration settings…" />
     }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
+    }
+    <app-work-status [label]="working()" />
     @if (error()) {
       <p class="form-error" role="alert">{{ error() }}</p>
     }
@@ -116,7 +134,7 @@ const STATE_LABELS: Record<RegistrationState, string> = {
           <mat-card-actions align="end">
             <button mat-flat-button color="primary" type="submit"
               [disabled]="windowForm.invalid || windowForm.pristine || busy() || closedPermanently()" data-testid="save-window">
-              Save window
+              <app-busy [busy]="working() === 'Saving the registration window…'" busyText="Saving…">Save window</app-busy>
             </button>
           </mat-card-actions>
         </form>
@@ -150,13 +168,18 @@ export class RegistrationSettingsComponent implements OnInit {
     this.load();
   }
 
+  readonly loadError = signal<ErrorView | null>(null);
+  /** Label of the change being saved (null when idle). */
+  readonly working = signal<string | null>(null);
+
   load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.api.getSettings().subscribe({
       next: (s) => this.apply(s),
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(applyServerErrors(null, e));
+        this.loadError.set(errorView(e, 'Registration settings'));
       },
     });
   }
@@ -176,6 +199,7 @@ export class RegistrationSettingsComponent implements OnInit {
       }),
       'Registration window saved.',
       true,
+      'Saving the registration window…',
     );
   }
 
@@ -185,7 +209,7 @@ export class RegistrationSettingsComponent implements OnInit {
       message: 'New registrations and payment attempts will be blocked until you reopen.',
       confirmLabel: 'Pause',
       requireReason: true,
-    }, (reason, version) => this.api.pauseRegistration(reason, version), 'Registration paused.');
+    }, (reason, version) => this.api.pauseRegistration(reason, version), 'Registration paused.', 'Pausing registration…');
   }
 
   reopen(): void {
@@ -196,7 +220,7 @@ export class RegistrationSettingsComponent implements OnInit {
         : 'Registration will be open again whenever the window and pricing allow.',
       confirmLabel: 'Reopen',
       requireReason: true,
-    }, (reason, version) => this.api.reopenRegistration(reason, version), 'Registration reopened.');
+    }, (reason, version) => this.api.reopenRegistration(reason, version), 'Registration reopened.', 'Reopening registration…');
   }
 
   closePermanently(): void {
@@ -207,7 +231,8 @@ export class RegistrationSettingsComponent implements OnInit {
       requireReason: true,
       acknowledgement: 'I understand new registrations stop immediately.',
       destructive: true,
-    }, (reason, version) => this.api.closeRegistrationPermanently(reason, version), 'Registration closed permanently.');
+    }, (reason, version) => this.api.closeRegistrationPermanently(reason, version), 'Registration closed permanently.',
+      'Closing registration…');
   }
 
   err(field: string): string | null {
@@ -218,6 +243,7 @@ export class RegistrationSettingsComponent implements OnInit {
     data: ReasonDialogData,
     action: (reason: string, version: number) => Observable<CampSettings>,
     done: string,
+    label: string,
   ): void {
     this.dialog
       .open<ReasonDialogComponent, ReasonDialogData, string>(ReasonDialogComponent, { data, width: '480px', maxWidth: '95vw' })
@@ -225,23 +251,30 @@ export class RegistrationSettingsComponent implements OnInit {
       .subscribe((reason) => {
         const s = this.settings();
         if (reason !== undefined && s) {
-          this.run(action(reason, s.version), done, false);
+          this.run(action(reason, s.version), done, false, label);
         }
       });
   }
 
-  private run(call: Observable<CampSettings>, done: string, fromWindowForm: boolean): void {
+  private run(call: Observable<CampSettings>, done: string, fromWindowForm: boolean, label: string): void {
+    if (this.busy()) {
+      return;
+    }
     this.busy.set(true);
+    this.working.set(label);
     this.error.set(null);
     call.subscribe({
       next: (s) => {
         this.busy.set(false);
+        this.working.set(null);
         this.apply(s);
         this.snack.open(done, 'OK', { duration: 3000 });
       },
       error: (e: unknown) => {
         this.busy.set(false);
-        this.error.set(applyServerErrors(fromWindowForm ? this.windowForm : null, e));
+        this.working.set(null);
+        const message = applyServerErrors(fromWindowForm ? this.windowForm : null, e);
+        this.error.set(e instanceof ApiError && e.status === 0 ? actionError(e) : message);
       },
     });
   }

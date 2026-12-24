@@ -28,6 +28,14 @@ import {
   reviewReasonLabel,
 } from '../core/labels';
 import { RefundProcessedDialogComponent } from './money-dialogs.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { WorkStatusComponent } from '../../core/ui/work-status.component';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { SlowNoticeComponent } from '../../core/ui/slow-notice.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { actionError } from '../core/error-view';
+import { Observable } from 'rxjs';
 
 /**
  * One payment review case: what was paid, why it needs a person, live availability for late payments, and the
@@ -38,10 +46,18 @@ import { RefundProcessedDialogComponent } from './money-dialogs.component';
   selector: 'app-review-detail',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressBarModule, MatRadioModule, MatSelectModule, MatSlideToggleModule, IstPipe, PaisePipe],
+    MatProgressBarModule, MatRadioModule, MatSelectModule, MatSlideToggleModule, IstPipe, PaisePipe,
+    SkeletonComponent, StatePanelComponent, WorkStatusComponent, BusyLabelComponent, SlowNoticeComponent],
   template: `
     <a mat-button routerLink="/admin/payment-reviews" class="bd-back"><mat-icon>arrow_back</mat-icon> Payment reviews</a>
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+@if (loading() && !c()) {
+      <app-skeleton kind="cards" [rows]="3" label="Loading the review case…" />
+    } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading the review case…" /> }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
+    }
+    <app-work-status [label]="working()" />
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (c(); as d) {
@@ -118,7 +134,7 @@ import { RefundProcessedDialogComponent } from './money-dialogs.component';
               <li>
                 <span>{{ r.amountPaise | paise }}, {{ human(r.method) }}@if (r.reference) { <span class="bd-mono"> {{ r.reference }}</span> }</span>
                 <span class="chip" [class.chip--ok]="r.status === 'PROCESSED'" [class.chip--wait]="r.status === 'PENDING'">{{ r.status === 'PENDING' ? 'To be made' : human(r.status) }}</span>
-                @if (r.status === 'PENDING') { <button mat-stroked-button type="button" (click)="markProcessed(r)">Mark as made</button> }
+                @if (r.status === 'PENDING') { <button mat-stroked-button type="button" (click)="markProcessed(r)" [disabled]="!!working()">Mark as made</button> }
                 @else if (r.processedAt) { <span class="muted">{{ r.processedAt | ist }}</span> }
               </li>
             }
@@ -189,8 +205,11 @@ import { RefundProcessedDialogComponent } from './money-dialogs.component';
             </mat-form-field>
             @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
             <div class="bd-actions">
-              <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || busy()">Resolve case</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || busy()">
+                <app-busy [busy]="busy()" busyText="Resolving case…">Resolve case</app-busy>
+              </button>
             </div>
+            <app-slow-notice [active]="busy()">Still resolving… please keep this page open. Submitting again is safe: a changed case is refused, never applied twice.</app-slow-notice>
           </form>
         </section>
       }
@@ -206,6 +225,8 @@ export class ReviewDetailComponent implements OnInit {
   readonly c = signal<ReviewDetail | null>(null);
   readonly loading = signal(false);
   readonly busy = signal(false);
+  readonly loadError = signal<ErrorView | null>(null);
+  readonly working = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly formError = signal<string | null>(null);
   readonly refundMethods = REFUND_METHODS;
@@ -245,6 +266,7 @@ export class ReviewDetailComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.api.getReview(Number(this.id())).subscribe({
       next: (d) => {
         this.c.set(d);
@@ -252,13 +274,15 @@ export class ReviewDetailComponent implements OnInit {
       },
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(e instanceof ApiError && e.status === 404 ? 'No review case with this number.' : 'The case could not be loaded.');
+        this.loadError.set(e instanceof ApiError && e.status === 404
+          ? { kind: 'no-results', heading: 'No review case with this number', message: 'Open the case from the payment review list.', retryable: false }
+          : errorView(e, 'The review case'));
       },
     });
   }
 
   resolve(d: ReviewDetail): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.busy()) {
       return;
     }
     const v = this.form.getRawValue();
@@ -290,7 +314,7 @@ export class ReviewDetailComponent implements OnInit {
           this.busy.set(false);
           this.formError.set(e instanceof ApiError && e.code === 'CONCURRENT_MODIFICATION'
             ? 'Someone else changed this case. Reload the page and try again.'
-            : applyServerErrors(null, e));
+            : actionError(e));
           if (e instanceof ApiError && e.code === 'INVENTORY_UNAVAILABLE') {
             this.load();
           }
@@ -302,15 +326,34 @@ export class ReviewDetailComponent implements OnInit {
     this.dialog.open(RefundProcessedDialogComponent, { data: r, width: '480px', maxWidth: '95vw' }).afterClosed()
       .subscribe((body) => {
         if (body) {
-          this.api.markRefundProcessed(r.id, body).subscribe({
-            next: () => {
-              this.snack.open('Refund marked as made.', 'OK', { duration: 3000 });
-              this.load();
-            },
-            error: (e: unknown) => this.error.set(applyServerErrors(null, e)),
-          });
+          this.save('Marking refund as made…', this.api.markRefundProcessed(r.id, body), 'Refund marked as made.');
         }
       });
+  }
+
+  /**
+   * Runs a save chosen in a dialog: one at a time, visible while it runs, success only after the server
+   * confirmed it. Failures say whether anything was saved (actionError) and stay visible in a snackbar.
+   */
+  private save(label: string, request: Observable<unknown>, doneMessage: string): void {
+    if (this.working()) {
+      return;
+    }
+    this.working.set(label);
+    this.error.set(null);
+    request.subscribe({
+      next: () => {
+        this.working.set(null);
+        this.snack.open(doneMessage, 'OK', { duration: 3000 });
+        this.load();
+      },
+      error: (e: unknown) => {
+        this.working.set(null);
+        const message = actionError(e);
+        this.error.set(message);
+        this.snack.open(message, 'OK', { duration: 8000 });
+      },
+    });
   }
 
   reasonLabel(code: string): string {

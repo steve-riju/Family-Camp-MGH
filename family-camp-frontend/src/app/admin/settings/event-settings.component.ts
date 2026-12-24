@@ -10,6 +10,10 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { AdminApiService } from '../core/admin-api.service';
 import { CampSettings } from '../core/admin.models';
 import { IstPipe, applyServerErrors, serverError } from '../core/format';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 @Component({
   selector: 'app-event-settings',
@@ -23,14 +27,20 @@ import { IstPipe, applyServerErrors, serverError } from '../core/format';
     MatProgressBarModule,
     MatSnackBarModule,
     IstPipe,
+    SkeletonComponent,
+    StatePanelComponent,
+    BusyLabelComponent,
   ],
   template: `
     <h1 class="page-title">Event settings</h1>
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
+@if (loading() && !(settings())) {
+      <app-skeleton kind="form" [rows]="5" label="Loading event settings…" />
+    } @else if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading event settings…" />
     }
-    @if (loadError()) {
-      <p class="form-error" role="alert">{{ loadError() }}</p>
+    @if (loadFailure(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
     }
     @if (settings(); as s) {
       <mat-card class="section-card">
@@ -86,7 +96,7 @@ import { IstPipe, applyServerErrors, serverError } from '../core/format';
           <mat-card-actions align="end">
             <button mat-button type="button" (click)="load()" [disabled]="saving()">Reset</button>
             <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || form.pristine || saving()">
-              Save
+              <app-busy [busy]="saving()" busyText="Saving…">Save</app-busy>
             </button>
           </mat-card-actions>
         </form>
@@ -102,7 +112,7 @@ export class EventSettingsComponent implements OnInit {
   readonly settings = signal<CampSettings | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
-  readonly loadError = signal<string | null>(null);
+  readonly loadFailure = signal<ErrorView | null>(null);
   readonly saveError = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
@@ -118,13 +128,13 @@ export class EventSettingsComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.loadError.set(null);
+    this.loadFailure.set(null);
     this.saveError.set(null);
     this.api.getSettings().subscribe({
       next: (s) => this.apply(s),
       error: (e: unknown) => {
         this.loading.set(false);
-        this.loadError.set(applyServerErrors(null, e));
+        this.loadFailure.set(errorView(e, 'Event settings'));
       },
     });
   }

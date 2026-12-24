@@ -10,6 +10,8 @@ import { BackupStatus } from '../core/admin.models';
 import { IstPipe, applyServerErrors } from '../core/format';
 import { saveBlob } from '../core/labels';
 import { BackupPasswordDialogComponent } from './backup-password-dialog.component';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { PulseLoaderComponent } from '../../core/ui/pulse-loader.component';
 
 /** How often the page asks for progress while a backup is being built. */
 export const BACKUP_POLL_MS = 1500;
@@ -22,13 +24,13 @@ export const BACKUP_POLL_MS = 1500;
 @Component({
   selector: 'app-backup',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatDialogModule, MatProgressBarModule, IstPipe],
+  imports: [MatButtonModule, MatIconModule, MatDialogModule, MatProgressBarModule, IstPipe, BusyLabelComponent, PulseLoaderComponent],
   template: `
     <h1 class="page-title">Database backup</h1>
     <p class="muted dbk-lede">Download a copy of everything in the booking system as SQL files in one ZIP. Creating it does not pause registrations or payments.</p>
 
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
+    @if (loading() && !job()) {
+      <app-pulse-loader label="Checking for a recent backup…" />
     }
     @if (error()) {
       <p class="form-error" role="alert">{{ error() }} <button mat-button type="button" (click)="load()">Try again</button></p>
@@ -66,7 +68,7 @@ export const BACKUP_POLL_MS = 1500;
             <div class="dbk-actions">
               @if (job()!.mine) {
                 <button mat-flat-button color="primary" type="button" (click)="download()" [disabled]="downloading()">
-                  <mat-icon>download</mat-icon> Download ZIP
+                  <app-busy [busy]="downloading()" busyText="Downloading…"><mat-icon>download</mat-icon> Download ZIP</app-busy>
                 </button>
               }
               <button mat-stroked-button type="button" (click)="create()" [disabled]="downloading()">Create a new backup</button>

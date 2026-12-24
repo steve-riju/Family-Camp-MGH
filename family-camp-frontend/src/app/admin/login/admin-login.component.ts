@@ -10,6 +10,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiError } from '../../core/api/api-response';
 import { AdminAuthService } from '../core/admin-auth.service';
 import { SessionTimeoutService } from '../core/session-timeout.service';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 /** Shown above the form when the admin was sent here by a session event. */
 const REASONS: Record<string, { tone: 'info' | 'warn'; text: string }> = {
@@ -26,7 +27,8 @@ const REASONS: Record<string, { tone: 'info' | 'warn'; text: string }> = {
 @Component({
   selector: 'app-admin-login',
   standalone: true,
-  imports: [ReactiveFormsModule, MatCardModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatProgressBarModule],
+  imports: [ReactiveFormsModule, MatCardModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatProgressBarModule,
+    BusyLabelComponent],
   template: `
     <main class="admin-login">
       <mat-card class="admin-login__card">
@@ -56,7 +58,7 @@ const REASONS: Record<string, { tone: 'info' | 'warn'; text: string }> = {
           </mat-card-content>
           <mat-card-actions>
             <button mat-flat-button color="primary" type="submit" class="full-width" [disabled]="form.invalid || busy()">
-              Sign in
+              <app-busy [busy]="busy()" busyText="Signing in…">Sign in</app-busy>
             </button>
           </mat-card-actions>
         </form>

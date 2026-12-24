@@ -16,7 +16,6 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatStepperModule } from '@angular/material/stepper';
 import { Router, RouterLink } from '@angular/router';
@@ -25,6 +24,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../core/i18n/language.service';
 import { BookingDraftService } from '../core/booking-draft.service';
 import { CampStore } from '../core/camp.store';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { LoadErrorComponent } from '../shell/load-error.component';
 import { indianMobileValidator, normalizeIndianMobile } from '../core/indian-mobile';
 import { CampDatePipe, nextDay } from '../core/public-format';
 import { BookingRequest, Gender, ParticipantRequest } from '../core/public.models';
@@ -48,12 +49,14 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
   selector: 'app-register',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, MatStepperModule, MatCardModule, MatFormFieldModule, MatInputModule,
-    MatButtonModule, MatIconModule, MatRadioModule, MatCheckboxModule, MatExpansionModule, MatProgressBarModule,
-    TranslateModule, CampDatePipe],
+    MatButtonModule, MatIconModule, MatRadioModule, MatCheckboxModule, MatExpansionModule,
+    TranslateModule, CampDatePipe, SkeletonComponent, LoadErrorComponent],
   template: `
     <div class="page">
-    @if (!camp()) {
-      <mat-progress-bar mode="indeterminate" />
+    @if (!camp() && campError()) {
+      <app-load-error [messageKey]="campError()!" [retrying]="retryingCamp()" (retry)="loadCamp()" />
+    } @else if (!camp()) {
+      <app-skeleton kind="form" [rows]="4" [label]="'state.loadingCamp' | translate" />
     } @else if (!camp()!.registrationOpen) {
       <p class="notice">{{ 'home.closedNotice.' + camp()!.registrationStatus | translate }}</p>
       <a mat-button routerLink="/booking/lookup">{{ 'nav.lookup' | translate }}</a>
@@ -275,6 +278,9 @@ export class RegisterComponent implements OnInit {
   private readonly translate = inject(TranslateService);
 
   readonly camp = this.campStore.camp;
+  /** Camp settings failed to load: without them the form cannot be shown (translation key). */
+  readonly campError = this.campStore.error;
+  readonly retryingCamp = signal(false);
   readonly expanded = signal(0);
   readonly submitted = signal(false);
   private readonly childMaxAge = computed(() => this.camp()?.childMaxAge ?? 12);
@@ -311,7 +317,13 @@ export class RegisterComponent implements OnInit {
 
   ngOnInit(): void {
     this.form.valueChanges.subscribe(() => this.contactProxy.updateValueAndValidity({ emitEvent: false }));
+    this.loadCamp();
+  }
+
+  loadCamp(): void {
+    this.retryingCamp.set(!!this.campError());
     this.campStore.load().subscribe((camp) => {
+      this.retryingCamp.set(false);
       if (camp) {
         this.restore(this.draft.request());
       }

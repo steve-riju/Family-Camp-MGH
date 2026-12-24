@@ -20,7 +20,7 @@ export const CONTACTS = {
   general: ['+91 95855 33981', '+91 94430 38118'],
   accommodation: ['+91 94477 95836', '+91 85900 89384'],
   payment: ['+91 85900 89384'],
-  email: 'abc@gmail.com',
+  email: 'familycampmgh@gmail.com',
 } as const;
 
 export type ContactGroup = 'general' | 'accommodation' | 'payment';

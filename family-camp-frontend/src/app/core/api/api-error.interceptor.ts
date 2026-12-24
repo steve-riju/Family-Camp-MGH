@@ -1,6 +1,7 @@
 import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { Observable, TimeoutError, catchError, retry, throwError, timeout, timer } from 'rxjs';
 
+import { isOnline } from '../ui/network-status.service';
 import { ApiError, ApiResponse } from './api-response';
 
 /**
@@ -21,6 +22,9 @@ export const CLIENT_ERROR_MESSAGES: Record<string, string> = {
   TIMEOUT: 'The server is taking longer than expected to respond. Please try again.',
   SERVICE_UNAVAILABLE: 'The booking server is temporarily unavailable. Please try again in a few minutes.',
   RATE_LIMITED: 'Too many requests. Please wait a minute and try again.',
+  VALIDATION_ERROR: 'Some details are not valid. Please check the form and try again.',
+  UNAUTHENTICATED: 'Your session has ended. Please sign in again.',
+  DATA_CONFLICT: 'This information was changed by someone else. Reload the page and try again.',
   FORBIDDEN: 'You do not have permission to do this.',
   NOT_FOUND: 'The requested item was not found.',
   INTERNAL_ERROR:
@@ -31,8 +35,13 @@ export const CLIENT_ERROR_MESSAGES: Record<string, string> = {
 /**
  * Converts every HTTP failure into an {@link ApiError} so callers handle one error shape, adds a request timeout
  * and retries only requests marked {@link RETRY_SAFE} (GET) when the server could not be reached.
+ * While the browser reports no network at all, requests fail at once with OFFLINE instead of being sent
+ * (nothing reaches the server, so nothing can have been saved or paid).
  */
 export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
+  if (!isOnline()) {
+    return throwError(() => client('OFFLINE', 0));
+  }
   const limit = req.responseType === 'blob' ? DOWNLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
   let result: Observable<never> | ReturnType<typeof next> = next(req).pipe(timeout({ each: limit }));
   if (req.method === 'GET' && req.context.get(RETRY_SAFE)) {
@@ -79,7 +88,9 @@ export function toApiError(err: unknown, _req?: HttpRequest<unknown>): ApiError 
   if (err.status === 500 || err.status === 502 || err.status === 503 || err.status === 504) {
     return client('SERVICE_UNAVAILABLE', err.status, requestId);
   }
-  const byStatus: Record<number, string> = { 403: 'FORBIDDEN', 404: 'NOT_FOUND', 429: 'RATE_LIMITED' };
+  const byStatus: Record<number, string> = {
+    400: 'VALIDATION_ERROR', 401: 'UNAUTHENTICATED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 409: 'DATA_CONFLICT', 429: 'RATE_LIMITED',
+  };
   return client(byStatus[err.status] ?? 'UNKNOWN_ERROR', err.status, requestId);
 }
 

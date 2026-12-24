@@ -10,12 +10,13 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AdminApiService } from '../core/admin-api.service';
 import { BackupStatus } from '../core/admin.models';
 import { applyServerErrors, serverError } from '../core/format';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
 
 /** Step-up before a backup: the admin re-enters their own password; the server checks it (and counts failures). */
 @Component({
   selector: 'app-backup-password-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressBarModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressBarModule, BusyLabelComponent],
   template: `
     <h2 mat-dialog-title>Confirm it's you</h2>
     <form [formGroup]="form" (ngSubmit)="start()" novalidate>
@@ -42,7 +43,7 @@ import { applyServerErrors, serverError } from '../core/format';
       }
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close [disabled]="busy()">Cancel</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="busy()">Create backup</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="busy()"><app-busy [busy]="busy()" busyText="Checking password…">Create backup</app-busy></button>
       </mat-dialog-actions>
     </form>
   `,

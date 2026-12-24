@@ -12,6 +12,12 @@ import { AdminApiService } from '../core/admin-api.service';
 import { Pricing, PricingDraftUpdate } from '../core/admin.models';
 import { IstPipe, PaisePipe, applyServerErrors, formatPaise, paiseToRupees, rupeesToPaise, serverError } from '../core/format';
 import { ReasonDialogComponent, ReasonDialogData } from '../core/reason-dialog.component';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
+import { BusyLabelComponent } from '../../core/ui/busy-label.component';
+import { WorkStatusComponent } from '../../core/ui/work-status.component';
+import { actionError } from '../core/error-view';
 
 function rupees(control: AbstractControl): ValidationErrors | null {
   return rupeesToPaise(control.value) === null ? { rupees: true } : null;
@@ -45,12 +51,23 @@ type PriceField = (typeof FIELDS)[number][0];
     MatSnackBarModule,
     PaisePipe,
     IstPipe,
+    SkeletonComponent,
+    StatePanelComponent,
+    BusyLabelComponent,
+    WorkStatusComponent,
   ],
   template: `
     <h1 class="page-title">Pricing</h1>
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
+@if (loading() && !(pricing())) {
+      <app-skeleton kind="form" [rows]="6" label="Loading prices…" />
+    } @else if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading prices…" />
     }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
+    }
+    <app-work-status [label]="locking() ? 'Publishing and locking prices…' : null" />
     @if (error()) {
       <p class="form-error" role="alert">{{ error() }}</p>
     }
@@ -85,7 +102,7 @@ type PriceField = (typeof FIELDS)[number][0];
         @if (!p.locked) {
           <mat-card-actions align="end">
             <button mat-flat-button color="warn" type="button" (click)="publishLock()" [disabled]="busy() || form.dirty" data-testid="lock">
-              Publish and lock prices
+              <app-busy [busy]="locking()" busyText="Publishing…">Publish and lock prices</app-busy>
             </button>
           </mat-card-actions>
           @if (form.dirty) {
@@ -115,7 +132,9 @@ type PriceField = (typeof FIELDS)[number][0];
             </mat-card-content>
             <mat-card-actions align="end">
               <button mat-button type="button" (click)="reset()" [disabled]="busy() || form.pristine">Reset</button>
-              <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || form.pristine || busy()">Save draft</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || form.pristine || busy()">
+                <app-busy [busy]="busy() && !locking()" busyText="Saving…">Save draft</app-busy>
+              </button>
             </mat-card-actions>
           </form>
         </mat-card>
@@ -144,20 +163,28 @@ export class PricingComponent implements OnInit {
     matSubsidyPerNightPaise: ['', [Validators.required, rupees]],
   });
 
+  readonly loadError = signal<ErrorView | null>(null);
+  readonly locking = signal(false);
+
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.api.getPricing().subscribe({
       next: (p) => this.apply(p),
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(applyServerErrors(null, e));
+        this.loadError.set(errorView(e, 'Prices'));
       },
     });
   }
 
   save(): void {
     const p = this.pricing();
-    if (!p || this.form.invalid) {
+    if (!p || this.form.invalid || this.busy()) {
       return;
     }
     const raw: Record<PriceField, string> = this.form.getRawValue();
@@ -215,16 +242,19 @@ export class PricingComponent implements OnInit {
           return;
         }
         this.busy.set(true);
+        this.locking.set(true);
         this.error.set(null);
         this.api.publishAndLockPricing(p.version).subscribe({
           next: (locked) => {
             this.busy.set(false);
+            this.locking.set(false);
             this.apply(locked);
             this.snack.open('Prices published and locked.', 'OK', { duration: 4000 });
           },
           error: (e: unknown) => {
             this.busy.set(false);
-            this.error.set(applyServerErrors(null, e));
+            this.locking.set(false);
+            this.error.set(`Prices were not locked. ${actionError(e)}`);
           },
         });
       });

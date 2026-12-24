@@ -12,6 +12,9 @@ import { AdminApiService } from '../core/admin-api.service';
 import { ReviewPage } from '../core/admin.models';
 import { IstPipe, PaisePipe } from '../core/format';
 import { REVIEW_REASON_LABEL, bookingStatusLabel, humanize, reviewReasonLabel } from '../core/labels';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
 
 /**
  * Payment review queue (D10, A9b, B3, B4). Open cases are listed oldest first so they are worked in order.
@@ -21,7 +24,7 @@ import { REVIEW_REASON_LABEL, bookingStatusLabel, humanize, reviewReasonLabel } 
   selector: 'app-review-queue',
   standalone: true,
   imports: [FormsModule, RouterLink, MatButtonToggleModule, MatFormFieldModule, MatIconModule, MatPaginatorModule,
-    MatProgressBarModule, MatSelectModule, IstPipe, PaisePipe],
+    MatProgressBarModule, MatSelectModule, IstPipe, PaisePipe, SkeletonComponent, StatePanelComponent],
   template: `
     <div class="page-header">
       <h1>Payment reviews</h1>
@@ -44,15 +47,24 @@ import { REVIEW_REASON_LABEL, bookingStatusLabel, humanize, reviewReasonLabel } 
       </mat-form-field>
     </div>
 
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (loading() && !page()) {
+      <app-skeleton kind="table" [rows]="8" [columns]="5" label="Loading payment reviews…" />
+    } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading payment reviews…" /> }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="reload(page()?.page ?? 0)" />
+    }
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (page(); as p) {
       @if (!p.items.length) {
-        <div class="bk-empty">
-          <mat-icon aria-hidden="true">task_alt</mat-icon>
-          <p>{{ status === 'OPEN' ? 'No payments are waiting for review.' : 'No cases match.' }}</p>
-        </div>
+        @if (status === 'OPEN' && !reason) {
+          <app-state-panel kind="empty" icon="task_alt" heading="No payments are waiting for review"
+            message="Payments that cannot be applied automatically will appear here, and you'll get a notification." />
+        } @else {
+          <app-state-panel kind="no-results" heading="No cases match"
+            message="Change the status or reason filter to see other cases." />
+        }
       } @else {
         <div class="bk-table-wrap">
           <table class="bk-table">
@@ -93,6 +105,7 @@ export class ReviewQueueComponent implements OnInit {
   readonly reasons = Object.entries(REVIEW_REASON_LABEL);
   readonly page = signal<ReviewPage | null>(null);
   readonly loading = signal(false);
+  readonly loadError = signal<ErrorView | null>(null);
   readonly error = signal<string | null>(null);
   status = 'OPEN';
   reason = '';
@@ -105,14 +118,16 @@ export class ReviewQueueComponent implements OnInit {
   reload(page: number): void {
     this.loading.set(true);
     this.error.set(null);
+    this.loadError.set(null);
     this.api.getReviews(this.status, this.reason, page, this.size).subscribe({
       next: (p) => {
         this.page.set(p);
         this.loading.set(false);
       },
-      error: () => {
+      error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set('The review queue could not be loaded.');
+        this.page.set(null);
+        this.loadError.set(errorView(e, 'Payment reviews'));
       },
     });
   }

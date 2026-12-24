@@ -16,6 +16,9 @@ import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
 import { ParticipantFilters, ParticipantPage, ParticipantRow } from '../core/admin.models';
 import { bookingStatusLabel, dayMonth, poolLabel } from '../core/labels';
+import { SkeletonComponent } from '../../core/ui/skeleton.component';
+import { StatePanelComponent } from '../../core/ui/state-panel.component';
+import { ErrorView, errorView } from '../core/error-view';
 
 const PAGE_SIZES = [25, 50, 100];
 
@@ -27,7 +30,8 @@ const PAGE_SIZES = [25, 50, 100];
   selector: 'app-participants',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSlideToggleModule],
+    MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSlideToggleModule,
+    SkeletonComponent, StatePanelComponent],
   template: `
     <div class="page-header"><h1>Participants</h1></div>
 
@@ -109,17 +113,27 @@ const PAGE_SIZES = [25, 50, 100];
       </div>
     </form>
 
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (loading() && !page()) {
+      <app-skeleton kind="table" [rows]="8" [columns]="6" label="Loading participants…" />
+    } @else if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading participants…" /> }
+    @if (loadError(); as le) {
+      <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
+        [retrying]="loading()" (retry)="load()" />
+    }
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 
     @if (page(); as p) {
       <p class="bk-count">{{ p.total }} {{ p.total === 1 ? 'participant' : 'participants' }}</p>
       @if (!p.items.length) {
-        <div class="bk-empty">
-          <mat-icon aria-hidden="true">person_off</mat-icon>
-          <p>No participants match these filters.</p>
-          @if (filtered()) { <button mat-stroked-button type="button" (click)="reset()">Clear filters</button> }
-        </div>
+        @if (filtered()) {
+          <app-state-panel kind="no-results" icon="person_search" heading="No participants match these filters"
+            message="Try a different name, church or place, or clear the filters.">
+            <button mat-stroked-button type="button" (click)="reset()">Clear filters</button>
+          </app-state-panel>
+        } @else {
+          <app-state-panel kind="empty" icon="group" heading="No participants yet"
+            message="Everyone in a paid booking appears here." />
+        }
       } @else {
         <div class="bk-table-wrap">
           <table class="bk-table ps-table">
@@ -179,6 +193,7 @@ export class ParticipantsComponent implements OnInit {
   readonly pageSizes = PAGE_SIZES;
   readonly page = signal<ParticipantPage | null>(null);
   readonly loading = signal(false);
+  readonly loadError = signal<ErrorView | null>(null);
   readonly error = signal<string | null>(null);
   readonly pageIndex = signal(0);
   readonly pageSize = signal(25);
@@ -230,11 +245,12 @@ export class ParticipantsComponent implements OnInit {
     return { ...v, q: v.q.trim() };
   }
 
-  private load(): void {
+  load(): void {
     const f = this.filters();
     this.filtered.set(Object.entries(f).some(([k, v]) => k !== 'sort' && v !== '' && v !== false));
     this.loading.set(true);
     this.error.set(null);
+    this.loadError.set(null);
     this.inflight?.unsubscribe(); // a newer filter/page wins; never show a stale response
     this.inflight = this.api.getParticipants(f, this.pageIndex(), this.pageSize()).subscribe({
       next: (p) => {
@@ -243,7 +259,8 @@ export class ParticipantsComponent implements OnInit {
       },
       error: (e: unknown) => {
         this.loading.set(false);
-        this.error.set(e instanceof ApiError ? e.message : 'Participants could not be loaded.');
+        this.page.set(null);
+        this.loadError.set(errorView(e, 'Participants'));
       },
     });
   }
