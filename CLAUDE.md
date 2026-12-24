@@ -29,13 +29,14 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Security: deny by default. `/api/v1/public/**` and `/api/v1/webhooks/**` open (CSRF-exempt, cookie-less). `/api/v1/admin/**` = ROLE_ADMIN via server-side session (A10) + SPA CSRF (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header); only `/admin/auth/csrf` and `/admin/auth/login` are anonymous.
 - Admin changes: client sends the `version` it read (stale → `CONCURRENT_MODIFICATION`); sensitive changes write `audit.AuditService.recordAdmin` with before/after; reasons mandatory where docs require.
 - Admin API times are IST `OffsetDateTime` (the portal `ist` pipe expects an offset string); never send raw `Instant`s for display.
-- Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `BOOTSTRAP_ADMIN_USERNAME`/`BOOTSTRAP_ADMIN_PASSWORD` (min 8 chars; creates the first admin only if none exists; the password is also the shared initial password of admins added in the portal, so keep it set), `SECURE_COOKIES` (default true).
+- Env (production): `APP_HASH_KEY` (HMAC for IP/subject hashes), `BOOTSTRAP_ADMIN_USERNAME`/`BOOTSTRAP_ADMIN_PASSWORD` (min 8 chars; creates the first admin only if none exists; the password is also the shared initial password of admins added in the portal, so keep it set), `SECURE_COOKIES` (default true), `API_PROXY_SECRET` (same value in Cloudflare Pages; see Hosting).
 - Profiles: `dev` (CORS localhost:4200, Swagger on). No profile = safe defaults.
 
 ## Frontend conventions
 - API base `/api/v1` (dev proxy → localhost:8080 via `proxy.conf.json`). All HTTP errors become `core/api/ApiError` (translate by `code`).
 - i18n via ngx-translate, files in `public/i18n/{en,ta}.json`; `LanguageService` persists choice per session. Admin portal English-only (plain English in templates, no translation keys).
 - Admin area: `src/app/admin/` lazy at `/admin` (`admin.routes.ts`); `core/` has `AdminApiService`, `AdminAuthService` (fetches `/admin/auth/csrf` before login), UX-only `adminAuthGuard`, `adminSessionInterceptor` (activity/401/offline → `AdminSessionEvents`, consumed by lazy `SessionTimeoutService`; keep dialog code out of the initial bundle; registered before `apiErrorInterceptor`), `format.ts` (paise/IST helpers, `applyServerErrors`). Send the `version` you loaded with every update. Shared admin styles live in `styles.scss` (component style budget 2 kB). IST times use string helpers, never the browser zone.
+- Hosting: Cloudflare Pages (root `family-camp-frontend`, build `npm run build`, output `dist/family-camp-frontend/browser`; SPA fallback is automatic, no `_redirects`). `functions/api/[[path]].js` forwards `/api/*` to `https://api.familycamp.in` (Cloudflare Tunnel → backend), so the app keeps relative `/api/v1` URLs. `common.web.ClientIpFilter` trusts `X-Visitor-IP` (with `X-Proxy-Secret`) or `CF-Connecting-IP` only from loopback (cloudflared); use `audit.ClientIp.current()`, never `getRemoteAddr()`.
 - Render backend-calculated totals/availability; never compute authoritative prices client-side.
 
 ## Commands
