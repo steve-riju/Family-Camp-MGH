@@ -239,7 +239,7 @@ For questions, privacy concerns, correction requests or other matters relating t
 
 **Madurai Gospel Hall – Family Camp Organising Committee**
 
-Email: abc@gmail.com
+Email: familycampmgh@gmail.com
 
 Mobile: +91 95855 33981 or +91 94430 38118
 

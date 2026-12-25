@@ -207,7 +207,7 @@ For cancellation requests, refund enquiries, payment issues or booking correctio
 
 **Madurai Gospel Hall – Family Camp Organising Committee**
 
-Email: abc@gmail.com
+Email: familycampmgh@gmail.com
 
 Mobile: +91 95855 33981 or +91 94430 38118
 
