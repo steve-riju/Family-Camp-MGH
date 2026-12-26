@@ -36,6 +36,7 @@ import com.family.camp.booking.Participant;
 import com.family.camp.booking.ParticipantAccommodationNight;
 import com.family.camp.booking.ParticipantAccommodationNightRepository;
 import com.family.camp.booking.ParticipantCharge;
+import com.family.camp.booking.PriceTotals;
 import com.family.camp.common.exception.BusinessException;
 import com.family.camp.common.exception.ErrorCode;
 import com.family.camp.common.persistence.RowLocks;
@@ -275,14 +276,16 @@ public class AdminPaymentReviewService {
                 queueConfirmationEmails(booking, txn);
             }
             case REFUND_RECORDED -> {
+                long cap = txn == null ? 0 : txn.getAmountPaise();
                 if (isLate(c) && booking.getBookingStatus() == Booking.Status.PAYMENT_REVIEW) {
                     // The family chose a refund instead of attending without accommodation: cancel the booking.
                     reviewNights.forEach(n -> n.resolveReview(ParticipantAccommodationNight.Status.CANCELLED));
                     booking.cancel(now);
                     after.put("nightsCancelled", reviewNights.size());
+                    // V13: the gift offering is never refunded, even when the booking is cancelled.
+                    cap = Math.max(0, cap - booking.getGiftPaise());
                 }
-                refund = recordRefund(booking, txn, null, c.getId(), req.refund(), txn == null ? 0 : txn.getAmountPaise(),
-                        note, adminId, now);
+                refund = recordRefund(booking, txn, null, c.getId(), req.refund(), cap, note, adminId, now);
             }
             case NO_ACTION_REQUIRED -> {
                 // Recorded decision only; any money difference stays visible in the booking balance.
@@ -345,21 +348,22 @@ public class AdminPaymentReviewService {
 
         long registration = booking.getRegistrationTotalPaise();
         BookingPriceSnapshot revised = BookingPriceSnapshot.revision(booking.getId(), previousRevision + 1,
-                current.getPricingVersionId(), registration, 0, 0, adminId);
+                current.getPricingVersionId(), new PriceTotals(registration, 0, 0, false, 0, booking.getGiftPaise()), adminId);
         em.persist(revised);
         for (ParticipantCharge old : charges) {
             ParticipantCharge charge = new ParticipantCharge(revised, old.getParticipantId(), old.getEnteredAge(),
-                    old.getAgeCategory(), null, 0, old.getRegistrationFeePaise(), 0, 0);
+                    old.getAgeCategory(), null, 0, old.getRegistrationFeePaise(), 0, 0, 0);
             em.persist(charge);
             for (ChargeLine line : registrationLines.getOrDefault(old.getId(), List.of())) {
                 em.persist(new ChargeLine(charge, ChargeLine.LineType.REGISTRATION, null, null, line.getGrossPaise(),
-                        line.getSubsidyPaise()));
+                        line.getSubsidyPaise(), 0));
             }
         }
         Set<Long> participantIds = cancelled.stream().map(ParticipantAccommodationNight::getParticipantId)
                 .collect(Collectors.toSet());
         locks.lockAll(Participant.class, participantIds).forEach(Participant::dropAccommodation);
-        booking.applyRevision(previousRevision + 1, registration, 0, 0);
+        // Accommodation could not be provided: its amount (including any waived subsidy) drops; the gift stays.
+        booking.applyRevision(previousRevision + 1, new PriceTotals(registration, 0, 0, false, 0, booking.getGiftPaise()));
 
         long difference = booking.getPayableTotalPaise() - previousPayable; // <= 0
         BookingModification.SettlementStatus settlement = difference == 0 ? BookingModification.SettlementStatus.NOT_REQUIRED

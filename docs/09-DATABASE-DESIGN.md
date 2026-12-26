@@ -299,6 +299,20 @@ Suggested columns:
 | `confirmed_at` | DATETIME(3) | Nullable |
 | `version` | INT | Optimistic locking |
 
+**V13 (`V13__subsidy_waiver_and_gift.sql`, approved 26 Dec 2026).** These columns are added to `booking` and `booking_price_snapshot`:
+- `subsidy_opt_out` TINYINT(1)
+- `accommodation_subsidy_waived_paise`
+- `gift_paise`
+
+All three are NOT NULL DEFAULT 0, so existing rows are unchanged. `participant_charge.accommodation_subsidy_waived_paise` and `charge_line.subsidy_waived_paise` are also added. CHECK constraints:
+- payable = registration + gross − subsidy + gift.
+- 0 ≤ waived ≤ gross.
+- Waived only when opted out; subsidy 0 when opted out.
+- gift ≥ 0.
+- No waiver on REGISTRATION lines.
+
+Full detail: docs/17.
+
 Do not add a unique constraint to `primary_mobile`: one contact may create multiple bookings. Index it for lookup, and rate-limit lookup attempts at the API layer.
 
 #### `participant`

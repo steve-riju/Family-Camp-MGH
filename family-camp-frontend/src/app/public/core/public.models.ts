@@ -70,6 +70,10 @@ export interface BookingRequest {
   preferredLanguage: 'en' | 'ta';
   participants: ParticipantRequest[];
   termsAccepted?: boolean;
+  /** V13: pay the full accommodation amount without the MGH subsidy (one choice per booking). */
+  subsidyOptOut?: boolean;
+  /** V13: voluntary gift offering in paise (0 = none). The backend validates it and recalculates every total. */
+  giftPaise?: number;
 }
 
 export interface ChargeLine {
@@ -78,6 +82,7 @@ export interface ChargeLine {
   accommodationType: AccommodationType | null;
   gross: number;
   subsidy: number;
+  subsidyWaived: number;
   net: number;
 }
 
@@ -89,6 +94,7 @@ export interface ParticipantQuote {
   nightCount: number;
   accommodationGross: number;
   accommodationSubsidy: number;
+  accommodationSubsidyWaived: number;
   accommodationNet: number;
   participantPayable: number;
   lines: ChargeLine[];
@@ -113,6 +119,15 @@ export interface Quote {
   participants: ParticipantQuote[];
   availability: QuoteAvailability[];
   allAvailable: boolean;
+  /** V13 (as applied by the backend: always false without accommodation). */
+  subsidyOptOut: boolean;
+  subsidyWaived: number;
+  /** The MGH subsidy this booking can receive = the difference between the two choices. */
+  subsidyAvailable: number;
+  accommodationNet: number;
+  giftAmount: number;
+  /** Registration + accommodation after subsidy, without the gift. payableTotal = feesTotal + giftAmount. */
+  feesTotal: number;
 }
 
 export interface Checkout {

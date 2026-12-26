@@ -11,6 +11,8 @@ import { CancelBookingDialogComponent } from './cancel-booking-dialog.component'
 
 const BOOKING = {
   reference: 'FC27-ABC234', bookingStatus: 'CONFIRMED', version: 3,
+  totals: { revision: 1, registration: 40000, accommodationGross: 10000, accommodationSubsidy: 0, payable: 75050,
+    subsidyOptOut: true, subsidyWaived: 10000, accommodationNet: 10000, gift: 25050, feesTotal: 50000 },
   participants: [
     { id: 11, fullName: 'Ravi', age: 40, ageCategory: 'ADULT', gender: 'MALE', churchName: 'MGH', place: 'Madurai', status: 'ACTIVE',
       attendanceDates: ['2027-01-15', '2027-01-16'], accommodationType: 'MAT', matDormitory: 'MALE', accommodationPreference: null,

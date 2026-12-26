@@ -74,6 +74,18 @@ public class Booking {
 	@Column(name = "accommodation_subsidy_paise", nullable = false)
 	private long accommodationSubsidyPaise;
 
+	/** V13: the booking chose to pay the full accommodation amount without the MGH subsidy. */
+	@Column(name = "subsidy_opt_out", nullable = false)
+	private boolean subsidyOptOut;
+
+	/** V13: subsidy that would have applied but was waived by {@link #subsidyOptOut}. */
+	@Column(name = "accommodation_subsidy_waived_paise", nullable = false)
+	private long accommodationSubsidyWaivedPaise;
+
+	/** V13: voluntary gift offering (0 = none). Part of the payable total; never refunded on cancellation. */
+	@Column(name = "gift_paise", nullable = false)
+	private long giftPaise;
+
 	@Column(name = "payable_total_paise", nullable = false)
 	private long payableTotalPaise;
 
@@ -102,8 +114,7 @@ public class Booking {
 	private int version;
 
 	public Booking(String publicReference, String primaryMobile, String additionalMobile, String email,
-			String preferredLanguage, Long pricingVersionId, long registrationTotalPaise, long accommodationGrossPaise,
-			long accommodationSubsidyPaise, String termsVersion, Instant termsAcceptedAt) {
+			String preferredLanguage, Long pricingVersionId, PriceTotals totals, String termsVersion, Instant termsAcceptedAt) {
 		this.publicReference = publicReference;
 		this.primaryMobile = primaryMobile;
 		this.additionalMobile = additionalMobile;
@@ -113,10 +124,7 @@ public class Booking {
 		this.paymentStatus = PaymentStatus.NOT_INITIATED;
 		this.pricingVersionId = pricingVersionId;
 		this.currentPriceRevision = 1;
-		this.registrationTotalPaise = registrationTotalPaise;
-		this.accommodationGrossPaise = accommodationGrossPaise;
-		this.accommodationSubsidyPaise = accommodationSubsidyPaise;
-		this.payableTotalPaise = registrationTotalPaise + accommodationGrossPaise - accommodationSubsidyPaise;
+		setTotals(totals);
 		this.termsVersion = termsVersion;
 		this.termsAcceptedAt = termsAcceptedAt;
 	}
@@ -152,13 +160,25 @@ public class Booking {
 	}
 
 	/** Points the booking at a new price revision (the snapshot rows are written separately). */
-	public void applyRevision(int revision, long registrationTotalPaise, long accommodationGrossPaise,
-			long accommodationSubsidyPaise) {
+	public void applyRevision(int revision, PriceTotals totals) {
 		this.currentPriceRevision = revision;
-		this.registrationTotalPaise = registrationTotalPaise;
-		this.accommodationGrossPaise = accommodationGrossPaise;
-		this.accommodationSubsidyPaise = accommodationSubsidyPaise;
-		this.payableTotalPaise = registrationTotalPaise + accommodationGrossPaise - accommodationSubsidyPaise;
+		setTotals(totals);
+	}
+
+	/** The money of the current revision as one value. */
+	public PriceTotals totals() {
+		return new PriceTotals(registrationTotalPaise, accommodationGrossPaise, accommodationSubsidyPaise, subsidyOptOut,
+				accommodationSubsidyWaivedPaise, giftPaise);
+	}
+
+	private void setTotals(PriceTotals t) {
+		this.registrationTotalPaise = t.registration();
+		this.accommodationGrossPaise = t.accommodationGross();
+		this.accommodationSubsidyPaise = t.accommodationSubsidy();
+		this.subsidyOptOut = t.subsidyOptOut();
+		this.accommodationSubsidyWaivedPaise = t.subsidyWaived();
+		this.giftPaise = t.gift();
+		this.payableTotalPaise = t.payable();
 	}
 
 	public void cancel(Instant now) {

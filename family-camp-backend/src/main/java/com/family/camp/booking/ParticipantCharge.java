@@ -59,6 +59,10 @@ public class ParticipantCharge {
 	@Column(name = "accommodation_subsidy_paise", nullable = false)
 	private long accommodationSubsidyPaise;
 
+	/** V13: subsidy waived because the booking chose to pay the full accommodation amount. */
+	@Column(name = "accommodation_subsidy_waived_paise", nullable = false)
+	private long accommodationSubsidyWaivedPaise;
+
 	@Column(name = "accommodation_net_paise", nullable = false)
 	private long accommodationNetPaise;
 
@@ -67,7 +71,7 @@ public class ParticipantCharge {
 
 	public ParticipantCharge(BookingPriceSnapshot snapshot, Long participantId, short enteredAge, AgeCategory ageCategory,
 			AccommodationType accommodationType, int nightCount, long registrationFeePaise, long accommodationGrossPaise,
-			long accommodationSubsidyPaise) {
+			long accommodationSubsidyPaise, long accommodationSubsidyWaivedPaise) {
 		this.snapshot = snapshot;
 		this.participantId = participantId;
 		this.enteredAge = enteredAge;
@@ -77,6 +81,7 @@ public class ParticipantCharge {
 		this.registrationFeePaise = registrationFeePaise;
 		this.accommodationGrossPaise = accommodationGrossPaise;
 		this.accommodationSubsidyPaise = accommodationSubsidyPaise;
+		this.accommodationSubsidyWaivedPaise = accommodationSubsidyWaivedPaise;
 		this.accommodationNetPaise = accommodationGrossPaise - accommodationSubsidyPaise;
 		this.participantPayablePaise = registrationFeePaise + this.accommodationNetPaise;
 	}

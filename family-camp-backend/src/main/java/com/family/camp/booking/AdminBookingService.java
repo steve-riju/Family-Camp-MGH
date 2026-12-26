@@ -53,7 +53,8 @@ public class AdminBookingService {
     /** List columns; correlated subqueries are fine at camp scale (hundreds of bookings). */
     static final String ROW_SELECT = """
             SELECT b.id, b.public_reference, b.booking_status, b.payment_status, b.primary_mobile, b.payable_total_paise,
-                   b.created_at, b.confirmed_at,
+                   b.created_at, b.confirmed_at, b.registration_total_paise, b.accommodation_gross_paise,
+                   b.accommodation_subsidy_paise, b.subsidy_opt_out, b.accommodation_subsidy_waived_paise, b.gift_paise,
                    (SELECT COUNT(*) FROM participant p WHERE p.booking_id = b.id AND p.participant_status = 'ACTIVE') AS participants,
                    (SELECT COUNT(*) FROM participant p WHERE p.booking_id = b.id AND p.participant_status = 'ACTIVE'
                       AND p.age_category = 'ADULT') AS adults,
@@ -138,7 +139,9 @@ public class AdminBookingService {
                 IndianMobile.mask(rs.getString("primary_mobile")), rs.getString("lead_name"), rs.getString("lead_church"),
                 rs.getString("lead_place"), participants, adults, participants - adults, rs.getInt("nights"),
                 rs.getLong("payable_total_paise"), rs.getLong("paid"), rs.getBoolean("open_review"),
-                ist(rs, "created_at"), ist(rs, "confirmed_at"));
+                ist(rs, "created_at"), ist(rs, "confirmed_at"), rs.getLong("registration_total_paise"),
+                rs.getLong("accommodation_gross_paise") - rs.getLong("accommodation_subsidy_paise"),
+                rs.getBoolean("subsidy_opt_out"), rs.getLong("accommodation_subsidy_waived_paise"), rs.getLong("gift_paise"));
     }
 
     @Transactional(readOnly = true)
@@ -158,8 +161,7 @@ public class AdminBookingService {
                 maskEmail((String) b.get("email")), (String) b.get("preferred_language"), (String) b.get("terms_version"),
                 ist(b.get("terms_accepted_at")), ist(b.get("created_at")), ist(b.get("updated_at")),
                 ist(b.get("confirmed_at")), ist(b.get("cancelled_at")), ((Number) b.get("version")).intValue(),
-                new Totals(revision, num(b, "registration_total_paise"), num(b, "accommodation_gross_paise"),
-                        num(b, "accommodation_subsidy_paise"), num(b, "payable_total_paise")),
+                totals(revision, b),
                 new Financials(num(fin, "captured_paise"), num(fin, "collected_paise"), num(fin, "refunded_paise"),
                         num(fin, "balance_paise")),
                 participants(id, revision), paymentAttempts(id), reviewCases(id), reviews.refunds(id), collections.list(id),
@@ -228,11 +230,12 @@ public class AdminBookingService {
         Map<Long, Charge> charges = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT c.participant_id, c.registration_fee_paise, c.accommodation_gross_paise, c.accommodation_subsidy_paise,
-                       c.accommodation_net_paise, c.participant_payable_paise
+                       c.accommodation_net_paise, c.participant_payable_paise, c.accommodation_subsidy_waived_paise
                   FROM participant_charge c JOIN booking_price_snapshot s ON s.id = c.snapshot_id
                  WHERE s.booking_id = ? AND s.revision_no = ?""",
                 rs -> {
-                    charges.put(rs.getLong(1), new Charge(rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6)));
+                    charges.put(rs.getLong(1), new Charge(rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6),
+                            rs.getLong(7)));
                 }, bookingId, revision);
 
         return jdbc.query("""
@@ -322,6 +325,16 @@ public class AdminBookingService {
             default -> throw new IllegalStateException("Unexpected timestamp type " + value.getClass());
         };
         return t == null ? null : t.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toOffsetDateTime();
+    }
+
+    private static Totals totals(int revision, Map<String, Object> b) {
+        long registration = num(b, "registration_total_paise");
+        long gross = num(b, "accommodation_gross_paise");
+        long subsidy = num(b, "accommodation_subsidy_paise");
+        long gift = num(b, "gift_paise");
+        boolean optOut = b.get("subsidy_opt_out") instanceof Boolean flag ? flag : num(b, "subsidy_opt_out") == 1;
+        return new Totals(revision, registration, gross, subsidy, num(b, "payable_total_paise"), optOut,
+                num(b, "accommodation_subsidy_waived_paise"), gross - subsidy, gift, registration + gross - subsidy);
     }
 
     private static long num(Map<String, Object> row, String key) {

@@ -267,6 +267,18 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 }
 .notice--final { background: #f6e3e1; border-left-color: var(--kumkum); }
 .notice--timer { border-left-color: var(--turmeric); background: #fbf0d6; font-weight: 500; }
+/* V13 support card: subsidy choice + gift offering. Thank-you notes use the leaf tint with a heart-warm turmeric edge. */
+.notice--thanks { border-left-color: var(--turmeric); }
+.support__question { margin: 4px 0 8px; font-weight: 600; color: var(--ink); }
+.support__choices { display: grid; gap: 10px; margin-bottom: 8px; }
+.support__choices .mat-mdc-radio-button { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 6px 0; }
+.support__choices .mat-mdc-radio-checked { border-color: var(--leaf); background: var(--leaf-tint); }
+.support__choices .mdc-form-field { align-items: flex-start; }
+.support__choices .mdc-label { padding-top: 8px; cursor: pointer; }
+.support__text { display: grid; gap: 2px; justify-items: start; text-align: start; }
+.support__label { font-weight: 600; }
+.support__hint { color: var(--ink-soft); font-size: .9rem; }
+.support__gift { width: 100%; max-width: 320px; margin-top: 4px; }
 .form-error { margin: 6px 0; color: var(--kumkum); font-weight: 500; }
 .muted { color: var(--ink-soft); }
 /* align-items: start (QA D-09): Material's field box is flex: auto, so a stretched grid cell made a field taller

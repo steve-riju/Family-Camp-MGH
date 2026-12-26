@@ -53,6 +53,15 @@ public class BookingPriceSnapshot {
 	@Column(name = "accommodation_subsidy_paise", nullable = false)
 	private long accommodationSubsidyPaise;
 
+	@Column(name = "subsidy_opt_out", nullable = false)
+	private boolean subsidyOptOut;
+
+	@Column(name = "accommodation_subsidy_waived_paise", nullable = false)
+	private long accommodationSubsidyWaivedPaise;
+
+	@Column(name = "gift_paise", nullable = false)
+	private long giftPaise;
+
 	@Column(name = "payable_total_paise", nullable = false)
 	private long payableTotalPaise;
 
@@ -64,25 +73,26 @@ public class BookingPriceSnapshot {
 	private Long createdByAdminId;
 
 	/** Revision 1, written at booking creation. */
-	public static BookingPriceSnapshot original(Long bookingId, Long pricingVersionId, long registrationTotalPaise,
-			long accommodationGrossPaise, long accommodationSubsidyPaise) {
+	public static BookingPriceSnapshot original(Long bookingId, Long pricingVersionId, PriceTotals totals) {
 		BookingPriceSnapshot s = new BookingPriceSnapshot();
 		s.bookingId = bookingId;
 		s.revisionNo = 1;
 		s.reasonCode = Reason.ORIGINAL;
 		s.pricingVersionId = pricingVersionId;
-		s.registrationTotalPaise = registrationTotalPaise;
-		s.accommodationGrossPaise = accommodationGrossPaise;
-		s.accommodationSubsidyPaise = accommodationSubsidyPaise;
-		s.payableTotalPaise = registrationTotalPaise + accommodationGrossPaise - accommodationSubsidyPaise;
+		s.registrationTotalPaise = totals.registration();
+		s.accommodationGrossPaise = totals.accommodationGross();
+		s.accommodationSubsidyPaise = totals.accommodationSubsidy();
+		s.subsidyOptOut = totals.subsidyOptOut();
+		s.accommodationSubsidyWaivedPaise = totals.subsidyWaived();
+		s.giftPaise = totals.gift();
+		s.payableTotalPaise = totals.payable();
 		return s;
 	}
 
 	/** Revision n > 1 after an admin change (D9) or a payment-review resolution; the original is never rewritten. */
 	public static BookingPriceSnapshot revision(Long bookingId, int revisionNo, Long pricingVersionId,
-			long registrationTotalPaise, long accommodationGrossPaise, long accommodationSubsidyPaise, Long adminId) {
-		BookingPriceSnapshot s = original(bookingId, pricingVersionId, registrationTotalPaise, accommodationGrossPaise,
-				accommodationSubsidyPaise);
+			PriceTotals totals, Long adminId) {
+		BookingPriceSnapshot s = original(bookingId, pricingVersionId, totals);
 		s.revisionNo = revisionNo;
 		s.reasonCode = Reason.ADMIN_MODIFICATION;
 		s.createdByAdminId = adminId;

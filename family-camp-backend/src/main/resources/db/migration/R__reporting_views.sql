@@ -91,7 +91,11 @@ SELECT b.id AS booking_id, b.public_reference, b.booking_status, b.payment_statu
        COALESCE(pt.qty, 0) AS captured_paise,
        COALESCE(rf.qty, 0) AS refunded_paise,
        COALESCE(mc.qty, 0) AS collected_paise,
-       CASE WHEN b.booking_status = 'CANCELLED' THEN 0 ELSE b.payable_total_paise END
+       b.gift_paise AS gift_paise,
+       -- A cancelled booking keeps only the gift offering (never refunded, V13) and is never chased for money.
+       CASE WHEN b.booking_status = 'CANCELLED'
+            THEN LEAST(b.gift_paise, GREATEST(COALESCE(pt.qty, 0) + COALESCE(mc.qty, 0) - COALESCE(rf.qty, 0), 0))
+            ELSE b.payable_total_paise END
          - (COALESCE(pt.qty, 0) + COALESCE(mc.qty, 0) - COALESCE(rf.qty, 0)) AS balance_paise   -- + collect, − refund
 FROM booking b
 JOIN booking_price_snapshot s1 ON s1.booking_id = b.id AND s1.revision_no = 1
@@ -105,7 +109,8 @@ WHERE b.booking_status IN ('CONFIRMED','PAYMENT_REVIEW','CANCELLED');
 
 CREATE OR REPLACE VIEW v_subsidy_summary AS
 SELECT l.night_date, l.accommodation_type, COUNT(*) AS nights,
-       SUM(l.gross_paise) AS gross_paise, SUM(l.subsidy_paise) AS subsidy_paise, SUM(l.net_paise) AS net_paise
+       SUM(l.gross_paise) AS gross_paise, SUM(l.subsidy_paise) AS subsidy_paise, SUM(l.net_paise) AS net_paise,
+       SUM(l.subsidy_waived_paise) AS subsidy_waived_paise
 FROM charge_line l
 JOIN participant_charge c ON c.id = l.participant_charge_id
 JOIN booking_price_snapshot s ON s.id = c.snapshot_id

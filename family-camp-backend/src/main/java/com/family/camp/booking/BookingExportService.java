@@ -187,9 +187,10 @@ public class BookingExportService {
             Map<Long, String[]> contacts, boolean includeContact) {
         List<String> headers = new ArrayList<>(List.of("Booking reference", "Booking status", "Payment status", "Registered (IST)",
                 "Confirmed (IST)", "Lead participant", "Church", "Place", "Participants", "Adults", "Children",
-                "Accommodation nights", "Payable (₹)", "Paid (₹)", "Open payment review"));
+                "Accommodation nights", "Registration (₹)", "Accommodation net (₹)", "Subsidy choice", "Subsidy waived (₹)",
+                "Gift offering (₹)", "Payable (₹)", "Paid (₹)", "Open payment review"));
         headers.addAll(includeContact ? List.of("Mobile", "Alternative mobile", "Email") : List.of("Mobile (masked)"));
-        Sheet sh = sheet(wb, st, "Bookings", headers, new int[] { 16, 16, 14, 18, 18, 24, 26, 16, 12, 9, 9, 12, 13, 13, 12, 18, 18, 28 });
+        Sheet sh = sheet(wb, st, "Bookings", headers, new int[] { 16, 16, 14, 18, 18, 24, 26, 16, 12, 9, 9, 12, 13, 15, 16, 14, 14, 13, 13, 12, 18, 18, 28 });
         int r = 1;
         for (Map.Entry<Long, BookingRow> e : rows) {
             BookingRow b = e.getValue();
@@ -207,6 +208,11 @@ public class BookingExportService {
             number(row, c++, b.adults());
             number(row, c++, b.children());
             number(row, c++, b.accommodationNights());
+            money(row, c++, st, b.registration());
+            money(row, c++, st, b.accommodationNet());
+            text(st, row, c++, b.accommodationNights() == 0 ? "" : b.subsidyOptOut() ? "Full amount (no subsidy)" : "Subsidised");
+            money(row, c++, st, b.subsidyWaived());
+            money(row, c++, st, b.gift());
             money(row, c++, st, b.payable());
             money(row, c++, st, b.paid());
             text(st, row, c++, b.openReview() ? "Yes" : "");

@@ -69,6 +69,8 @@ public class EmailRenderer {
         if (c.people.stream().anyMatch(p -> p.accommodation != null)) {
             b.para("Rooms are assigned by the organisers before the camp. We will email you when rooms are assigned.");
         }
+        charges(b, c);
+        thanks(b, c);
         b.para("You can check your booking at any time on the camp website using your registered mobile number.");
         return b.build(subject);
     }
@@ -96,15 +98,8 @@ public class EmailRenderer {
         }
         facts.put("Razorpay payment ID", t.get("provider_payment_id").toString());
         b.facts(facts, "Amount paid", rupees(((Number) t.get("amount_paise")).longValue()));
-        b.heading("Charges");
-        List<String[]> rows = new ArrayList<>();
-        rows.add(new String[] { "Registration fees", rupees(c.registration) });
-        if (c.gross > 0) {
-            rows.add(new String[] { "Accommodation", rupees(c.gross) });
-            rows.add(new String[] { "MGH subsidy", "- " + rupees(c.subsidy) });
-        }
-        rows.add(new String[] { "Total", rupees(c.payable) });
-        b.table(new String[] { "Item", "Amount" }, rows);
+        charges(b, c);
+        thanks(b, c);
         b.para("Please keep this email as your receipt.");
         return Optional.of(b.build(subject));
     }
@@ -210,14 +205,50 @@ public class EmailRenderer {
     private record Person(String name, List<LocalDate> days, String accommodation, Map<LocalDate, String> nights) {
     }
 
+    /** Price breakdown of the current revision, from persisted booking data (never recomputed). */
+    private static void charges(Body b, Context c) {
+        b.heading("Charges");
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[] { "Registration fees", rupees(c.registration) });
+        if (c.gross > 0) {
+            rows.add(new String[] { "Accommodation", rupees(c.gross) });
+            if (c.subsidy > 0) {
+                rows.add(new String[] { "MGH subsidy", "- " + rupees(c.subsidy) });
+            }
+            if (c.waived > 0) {
+                rows.add(new String[] { "MGH subsidy waived (full amount paid)", rupees(c.waived) });
+            }
+            rows.add(new String[] { "Accommodation payable", rupees(c.gross - c.subsidy) });
+        }
+        if (c.gift > 0) {
+            rows.add(new String[] { "Gift offering", rupees(c.gift) });
+        }
+        rows.add(new String[] { "Total", rupees(c.payable) });
+        b.table(new String[] { "Item", "Amount" }, rows);
+    }
+
+    /** V13 thank-you notes, only when they apply. */
+    private static void thanks(Body b, Context c) {
+        if (c.optOut && c.gross > 0) {
+            b.para("Thank you for choosing to support the Family Camp by paying the full accommodation amount without "
+                    + "availing the MGH subsidy. Your generosity helps us meet the camp expenses.");
+        }
+        if (c.gift > 0) {
+            b.para("Thank you for your generous gift offering of " + rupees(c.gift)
+                    + " towards Family Camp 2027. Your contribution is greatly appreciated.");
+        }
+    }
+
     private record Context(long bookingId, String reference, String event, String helpPhone, String helpEmail,
-            long registration, long gross, long subsidy, long payable, List<Person> people) {
+            long registration, long gross, long subsidy, long payable, List<Person> people, boolean optOut, long waived,
+            long gift) {
     }
 
     private Context context(long bookingId) {
         Map<String, Object> b = jdbc.queryForMap("""
                 SELECT public_reference, registration_total_paise, accommodation_gross_paise,
-                       accommodation_subsidy_paise, payable_total_paise FROM booking WHERE id = ?""", bookingId);
+                       accommodation_subsidy_paise, payable_total_paise, subsidy_opt_out,
+                       accommodation_subsidy_waived_paise, gift_paise FROM booking WHERE id = ?""", bookingId);
         Map<String, Object> s = jdbc.queryForMap(
                 "SELECT event_name, public_help_phone, public_help_email FROM camp_settings ORDER BY id LIMIT 1");
         Map<Long, Person> people = new LinkedHashMap<>();
@@ -256,7 +287,9 @@ public class EmailRenderer {
         return new Context(bookingId, (String) b.get("public_reference"), (String) s.get("event_name"),
                 (String) s.get("public_help_phone"), (String) s.get("public_help_email"),
                 num(b.get("registration_total_paise")), num(b.get("accommodation_gross_paise")),
-                num(b.get("accommodation_subsidy_paise")), num(b.get("payable_total_paise")), list);
+                num(b.get("accommodation_subsidy_paise")), num(b.get("payable_total_paise")), list,
+                Boolean.TRUE.equals(b.get("subsidy_opt_out")) || Long.valueOf(1).equals(asLong(b.get("subsidy_opt_out"))),
+                num(b.get("accommodation_subsidy_waived_paise")), num(b.get("gift_paise")));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -297,6 +330,10 @@ public class EmailRenderer {
         }
     }
 
+    private static Long asLong(Object o) {
+        return o instanceof Number n ? n.longValue() : null;
+    }
+
     private static long num(Object o) {
         return o == null ? 0 : ((Number) o).longValue();
     }
@@ -307,7 +344,7 @@ public class EmailRenderer {
     }
 
     /** Indian digit grouping: 123456789 paise → "₹12,34,567.89". */
-    static String rupees(long paise) {
+    public static String rupees(long paise) {
         boolean neg = paise < 0;
         long abs = Math.abs(paise);
         String whole = Long.toString(abs / 100);

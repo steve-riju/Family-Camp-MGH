@@ -54,17 +54,22 @@ public class ChargeLine {
 	@Column(name = "subsidy_paise", nullable = false)
 	private long subsidyPaise;
 
+	/** V13: subsidy of this night waived by the booking's full-payment choice (subsidy_paise is then 0). */
+	@Column(name = "subsidy_waived_paise", nullable = false)
+	private long subsidyWaivedPaise;
+
 	@Column(name = "net_paise", nullable = false)
 	private long netPaise;
 
 	public ChargeLine(ParticipantCharge participantCharge, LineType lineType, LocalDate nightDate,
-			AccommodationType accommodationType, long grossPaise, long subsidyPaise) {
+			AccommodationType accommodationType, long grossPaise, long subsidyPaise, long subsidyWaivedPaise) {
 		this.participantCharge = participantCharge;
 		this.lineType = lineType;
 		this.nightDate = nightDate;
 		this.accommodationType = accommodationType;
 		this.grossPaise = grossPaise;
 		this.subsidyPaise = subsidyPaise;
+		this.subsidyWaivedPaise = subsidyWaivedPaise;
 		this.netPaise = grossPaise - subsidyPaise;
 	}
 }

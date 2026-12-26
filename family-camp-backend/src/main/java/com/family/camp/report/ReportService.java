@@ -431,17 +431,29 @@ public class ReportService {
         String status = "b.booking_status IN " + f.statusSql();
         Map<String, Object> booked = jdbc.queryForMap("""
                 SELECT COALESCE(SUM(registration_total_paise), 0) AS reg, COALESCE(SUM(accommodation_gross_paise), 0) AS gross,
-                       COALESCE(SUM(accommodation_subsidy_paise), 0) AS subsidy, COALESCE(SUM(payable_total_paise), 0) AS payable
+                       COALESCE(SUM(accommodation_subsidy_paise), 0) AS subsidy, COALESCE(SUM(payable_total_paise), 0) AS payable,
+                       COALESCE(SUM(accommodation_subsidy_waived_paise), 0) AS waived, COALESCE(SUM(gift_paise), 0) AS gift,
+                       COALESCE(SUM(subsidy_opt_out), 0) AS opted_out,
+                       COALESCE(SUM(gift_paise > 0), 0) AS gifts
                   FROM booking b WHERE """ + " " + status);
         long reg = num(booked.get("reg"));
         long gross = num(booked.get("gross"));
         long subsidy = num(booked.get("subsidy"));
         long payable = num(booked.get("payable"));
+        long waived = num(booked.get("waived"));
+        long gift = num(booked.get("gift"));
         List<Column> moneyCols = List.of(text("Item"), money("Amount", false), text("Basis"));
         Section bookedSection = fixed("Booked amounts", "Bookings matching the filter, current price revision.", moneyCols,
                 List.of(row("Registration fees", reg, "Booked"), row("Accommodation (gross)", gross, "Booked"),
-                        row("MGH subsidy", subsidy, "Booked"), row("Accommodation (net)", gross - subsidy, "Booked"),
+                        row("MGH subsidy", subsidy, "Booked"), row("Subsidy waived by families", waived, "Booked"),
+                        row("Accommodation (net)", gross - subsidy, "Booked"), row("Gift offerings", gift, "Booked"),
                         row("Total payable", payable, "Booked")));
+        Section support = fixed("Voluntary support",
+                "Families who paid the full accommodation amount without the MGH subsidy, and gift offerings. Gift offerings "
+                        + "are never refunded, so a cancelled booking keeps its gift.",
+                List.of(text("Item"), intCol("Count")),
+                List.of(List.of("Bookings paying the full accommodation amount", num(booked.get("opted_out"))),
+                        List.of("Bookings with a gift offering", num(booked.get("gifts")))));
 
         long online = num(jdbc.queryForObject(
                 "SELECT COALESCE(SUM(amount_paise), 0) FROM payment_transaction WHERE status = 'CAPTURED'", Long.class));
@@ -474,9 +486,9 @@ public class ReportService {
 
         Section byNight = section("Accommodation by night and type", "Current price revision of bookings matching the filter.",
                 List.of(date("Night"), text("Type"), intCol("Nights"), money("Gross", true), money("Subsidy", true),
-                        money("Net", true)),
+                        money("Subsidy waived", true), money("Net", true)),
                 "SELECT l.night_date, CASE l.accommodation_type WHEN 'BED' THEN 'Bed' ELSE 'Mat' END, COUNT(*), "
-                        + "SUM(l.gross_paise), SUM(l.subsidy_paise), SUM(l.net_paise) FROM charge_line l"
+                        + "SUM(l.gross_paise), SUM(l.subsidy_paise), SUM(l.subsidy_waived_paise), SUM(l.net_paise) FROM charge_line l"
                         + " JOIN participant_charge c ON c.id = l.participant_charge_id"
                         + " JOIN booking_price_snapshot s ON s.id = c.snapshot_id"
                         + " JOIN booking b ON b.id = s.booking_id AND s.revision_no = b.current_price_revision"
@@ -485,8 +497,9 @@ public class ReportService {
                 List.of());
         return body(List.of("All amounts in rupees (INR). Only refunds marked as paid out reduce net collections."),
                 List.of(new Stat("Total payable", payable, "money"), new Stat("MGH subsidy", subsidy, "money"),
+                        new Stat("Subsidy waived", waived, "money"), new Stat("Gift offerings", gift, "money"),
                         new Stat("Net collections", net, "money"), new Stat("Still to collect", num(bal.get("owed")), "money")),
-                bookedSection, moneySection, balances, byNight);
+                bookedSection, support, moneySection, balances, byNight);
     }
 
     private Report refunds(ReportFilters f) {

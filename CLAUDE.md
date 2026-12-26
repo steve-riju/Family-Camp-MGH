@@ -22,7 +22,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Controllers thin; rules in services; DTOs only (never expose entities).
 - Responses: `common.response.ApiResponse` envelope `{success, data | error{code,message,fieldErrors}, meta{requestId}}`.
 - Errors: throw `common.exception.BusinessException(ErrorCode)`; `GlobalExceptionHandler` maps everything. Never leak stack traces/SQL/provider payloads.
-- Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V12 + `R__reporting_views`; V1–V11 from approved `docs/17` v0.3, V12 = `duplicate_dismissal`); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
+- Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V13 + `R__reporting_views`; V1–V11 from approved `docs/17` v0.3, V12 = `duplicate_dismissal`, V13 = `subsidy_waiver_and_gift`); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
 - Concurrency (docs/17 §7): lock order booking → payment_order → payment_transaction → accommodation_hold → room → inventory_pool (ids asc); admin setup prefixes building → floor → room. Lock the parent before inserting children; conditional status updates; no locks across transactions or provider calls. Read ids with scalar queries before a locked read (a locked query does not refresh an already-loaded entity); pools are locked via `em.refresh(p, PESSIMISTIC_WRITE)`.
 - Money = integer paise (`long`). Timestamps stored UTC; business rules use `app.business-zone` (Asia/Kolkata). Camp dates are `DATE`.
 - Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
@@ -81,6 +81,12 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 33. A12: `manual_collection` records money collected outside checkout (booking, amount, date, method/reference, admin); audited; counted in financials; never alters Razorpay rows.
 34. Payment review (D10/B4): resolutions are server-checked; refunds are only recorded (never initiated); accommodation is provided only if every needed night is free (never overbook). ALTERNATIVE_ACCEPTED / BOOKING_REINSTATED wait for R2 edits/cancellations.
 35. Database backup (24 Dec 2026): admin re-enters own password (wrong = counts towards lockout); `backup.DatabaseDumper` writes a pure-Java SQL dump from one consistent InnoDB snapshot (no mysqldump, no locks) on one background thread; one at a time; ZIP downloadable only by its creator, deleted after download / 30 min / restart; create + download audited. Not encrypted (approved).
+36. Voluntary full payment + gift (26 Dec 2026, V13):
+    - Subsidy opt-out is one choice per booking (default subsidised; ignored without accommodation). The waived amount is stored per charge/line.
+    - Gift is booking-level, optional, never refunded (kept on full cancellation; excluded from refund caps). Validated server-side; `app.booking.gift-max-paise` (₹1 crore) is a typo guard, not a business limit.
+    - payable = reg + gross − subsidy + gift.
+    - Admins may edit both via D9.
+    - Public lookup never shows the gift.
 
 ## Pending
 Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; hosting/domain; **replace placeholder email `abc@gmail.com`** in `public/core/camp-info.ts` (venue + public contacts live there) and in admin Event settings (help email used by emails); Razorpay live; `MAIL_PASSWORD` (Gmail App Password).

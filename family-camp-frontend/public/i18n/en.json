@@ -141,7 +141,12 @@
     "participantTotal": "Participant total",
     "grossTotal": "Total before subsidy",
     "subsidyTotal": "Total MGH subsidy",
-    "payable": "Amount to pay"
+    "payable": "Amount to pay",
+    "registrationTotal": "Registration fees",
+    "subsidyWaived": "MGH subsidy waived",
+    "originalAccommodation": "Original accommodation amount",
+    "finalAccommodation": "Final accommodation amount",
+    "gift": "Gift offering"
   },
   "privacy": {
     "lookupNotice": "We do not send an OTP. Anyone who knows the registered mobile number can look up these booking details: participant names, church, place, payment status and accommodation."
@@ -327,5 +332,22 @@
     "title": "Page not found",
     "text": "This address is not part of the Family Camp site. It may be mistyped or out of date.",
     "home": "Go to the home page"
+  },
+  "support": {
+    "title": "Support the camp",
+    "subsidyQuestion": "Would you like to receive the MGH accommodation subsidy or contribute the full accommodation amount to support the camp?",
+    "optSubsidised": "Pay the subsidised amount",
+    "optSubsidisedHint": "Accommodation {{amount}}, with the MGH subsidy of {{subsidy}}",
+    "optFull": "Pay the full accommodation amount",
+    "optFullHint": "Accommodation {{amount}}, without the subsidy ({{difference}} more)",
+    "optOutThanks": "Thank you for choosing to support the Family Camp by paying the full accommodation amount without availing the MGH subsidy. Your generosity helps us meet the camp expenses.",
+    "giftQuestion": "Would you like to make an additional gift offering towards the Family Camp expenses?",
+    "giftLabel": "Gift offering (optional)",
+    "giftHint": "Your gift offering is voluntary and will help support the overall expenses of Family Camp 2027. Thank you for your generosity.",
+    "giftThanks": "Thank you for your generous gift offering of {{amount}} towards Family Camp 2027. Your contribution is greatly appreciated.",
+    "giftInvalid": "Enter the amount in rupees, for example 500 or 250.50 (up to 2 decimal places, no minus sign).",
+    "giftTooLarge": "This amount is too large. Please check it.",
+    "updating": "Updating the total…",
+    "totalNotUpdated": "We could not update the total for your latest choice. Try again before paying."
   }
 }

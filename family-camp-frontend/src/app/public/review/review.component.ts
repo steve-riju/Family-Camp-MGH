@@ -1,11 +1,15 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { isConnectionError } from '../../core/api/api-error.interceptor';
 import { ApiError } from '../../core/api/api-response';
@@ -16,14 +20,18 @@ import { BookingDraftService } from '../core/booking-draft.service';
 import { CampStore } from '../core/camp.store';
 import { PublicApiService } from '../core/public-api.service';
 import { errorKey, unavailableSelections } from '../core/public-errors';
-import { CampDatePipe, InrPipe } from '../core/public-format';
-import { Quote } from '../core/public.models';
+import { CampDatePipe, InrPipe, parseGiftRupees } from '../core/public-format';
+import { BookingRequest, Quote } from '../core/public.models';
+
+/** Wait this long after the last keystroke in the gift field before asking the backend for a new total. */
+const GIFT_DEBOUNCE_MS = 400;
 
 /** docs/03 §4 step 5: backend-calculated review, consent, then booking + hold + Razorpay order. */
 @Component({
   selector: 'app-review',
   standalone: true,
-  imports: [FormsModule, RouterLink, MatCardModule, MatButtonModule, MatCheckboxModule, MatIconModule,
+  imports: [FormsModule, RouterLink, MatCardModule, MatButtonModule, MatCheckboxModule, MatIconModule, MatFormFieldModule,
+    MatInputModule, MatRadioModule,
     TranslateModule, InrPipe, CampDatePipe, BusyLabelComponent, SkeletonComponent, SlowNoticeComponent],
   template: `
     <div class="page">
@@ -96,6 +104,9 @@ import { Quote } from '../core/public.models';
                   @if (pq.accommodationSubsidy > 0) {
                     <div><dt>{{ 'price.subsidy' | translate }}</dt><dd>−{{ pq.accommodationSubsidy | inr }}</dd></div>
                   }
+                  @if (pq.accommodationSubsidyWaived > 0) {
+                    <div><dt>{{ 'price.subsidyWaived' | translate }}</dt><dd>{{ pq.accommodationSubsidyWaived | inr }}</dd></div>
+                  }
                   <div><dt>{{ 'price.accommodationNet' | translate }}</dt><dd>{{ pq.accommodationNet | inr }}</dd></div>
                 }
                 <div class="pub-price__total"><dt>{{ 'price.participantTotal' | translate }}</dt><dd>{{ pq.participantPayable | inr }}</dd></div>
@@ -104,6 +115,46 @@ import { Quote } from '../core/public.models';
           </mat-card>
         }
       }
+
+      <mat-card class="section-card support">
+        <mat-card-header><mat-card-title>{{ 'support.title' | translate }}</mat-card-title></mat-card-header>
+        <mat-card-content>
+          @if (q.accommodationGross > 0 && (q.subsidyAvailable > 0 || q.subsidyOptOut)) {
+            <p class="support__question" id="subsidy-q">{{ 'support.subsidyQuestion' | translate }}</p>
+            <mat-radio-group class="support__choices" color="primary" aria-labelledby="subsidy-q" [ngModel]="optOut()" (ngModelChange)="setOptOut($event)">
+              <mat-radio-button [value]="false">
+                <span class="support__text"><span class="support__label">{{ 'support.optSubsidised' | translate }}</span><span class="support__hint">{{ 'support.optSubsidisedHint' | translate: { amount: (q.accommodationGross - q.subsidyAvailable | inr), subsidy: (q.subsidyAvailable | inr) } }}</span></span>
+              </mat-radio-button>
+              <mat-radio-button [value]="true">
+                <span class="support__text"><span class="support__label">{{ 'support.optFull' | translate }}</span><span class="support__hint">{{ 'support.optFullHint' | translate: { amount: (q.accommodationGross | inr), difference: (q.subsidyAvailable | inr) } }}</span></span>
+              </mat-radio-button>
+            </mat-radio-group>
+            @if (q.subsidyOptOut) {
+              <dl class="pub-price">
+                <div><dt>{{ 'price.originalAccommodation' | translate }}</dt><dd>{{ q.accommodationGross | inr }}</dd></div>
+                <div><dt>{{ 'price.subsidyWaived' | translate }}</dt><dd>{{ q.subsidyWaived | inr }}</dd></div>
+                <div class="pub-price__total"><dt>{{ 'price.finalAccommodation' | translate }}</dt><dd>{{ q.accommodationNet | inr }}</dd></div>
+              </dl>
+              <p class="notice notice--thanks" role="status">{{ 'support.optOutThanks' | translate }}</p>
+            }
+          }
+          <p class="support__question">{{ 'support.giftQuestion' | translate }}</p>
+          <mat-form-field class="support__gift">
+            <mat-label>{{ 'support.giftLabel' | translate }}</mat-label>
+            <span matTextPrefix>₹&nbsp;</span>
+            <input matInput inputmode="decimal" autocomplete="off" maxlength="16" [ngModel]="giftText()"
+                   (ngModelChange)="onGiftInput($event)" (blur)="flushGift()" [attr.aria-invalid]="!!giftError()"
+                   aria-describedby="gift-hint" />
+            <mat-hint id="gift-hint">{{ 'support.giftHint' | translate }}</mat-hint>
+          </mat-form-field>
+          @if (giftError(); as ge) {
+            <p class="notice notice--final" role="alert">{{ ge | translate }}</p>
+          }
+          @if (q.giftAmount > 0 && !giftError()) {
+            <p class="notice notice--thanks" role="status">{{ 'support.giftThanks' | translate: { amount: (q.giftAmount | inr) } }}</p>
+          }
+        </mat-card-content>
+      </mat-card>
 
       <mat-card class="section-card section-card--summary">
         <mat-card-header><mat-card-title>{{ 'review.summary' | translate }}</mat-card-title></mat-card-header>
@@ -125,13 +176,29 @@ import { Quote } from '../core/public.models';
               }
             </ul>
           }
-          <dl class="pub-price">
-            <div><dt>{{ 'price.grossTotal' | translate }}</dt><dd>{{ q.grossTotal | inr }}</dd></div>
-            @if (q.subsidyTotal > 0) {
-              <div><dt>{{ 'price.subsidyTotal' | translate }}</dt><dd>−{{ q.subsidyTotal | inr }}</dd></div>
+          <dl class="pub-price" aria-live="polite" [attr.aria-busy]="requoting()">
+            <div><dt>{{ 'price.registrationTotal' | translate }}</dt><dd>{{ q.registrationTotal | inr }}</dd></div>
+            @if (q.accommodationGross > 0) {
+              <div><dt>{{ 'price.accommodationGross' | translate }}</dt><dd>{{ q.accommodationGross | inr }}</dd></div>
+              @if (q.accommodationSubsidy > 0) {
+                <div><dt>{{ 'price.subsidyTotal' | translate }}</dt><dd>−{{ q.accommodationSubsidy | inr }}</dd></div>
+              }
+              @if (q.subsidyWaived > 0) {
+                <div><dt>{{ 'price.subsidyWaived' | translate }}</dt><dd>{{ q.subsidyWaived | inr }}</dd></div>
+              }
+              <div><dt>{{ 'price.accommodationNet' | translate }}</dt><dd>{{ q.accommodationNet | inr }}</dd></div>
             }
+            <div><dt>{{ 'price.gift' | translate }}</dt><dd>{{ q.giftAmount | inr }}</dd></div>
             <div class="pub-price__total"><dt>{{ 'price.payable' | translate }}</dt><dd>{{ q.payableTotal | inr }}</dd></div>
           </dl>
+          @if (requoting()) {
+            <p class="muted" role="status">{{ 'support.updating' | translate }}</p>
+          } @else if (stale()) {
+            <div class="notice notice--final" role="alert">
+              <p>{{ 'support.totalNotUpdated' | translate }}</p>
+              <button mat-stroked-button type="button" (click)="requote()"><mat-icon>refresh</mat-icon> {{ 'errors.retry' | translate }}</button>
+            </div>
+          }
         </mat-card-content>
       </mat-card>
 
@@ -168,7 +235,7 @@ import { Quote } from '../core/public.models';
         </mat-card-content>
         <mat-card-actions class="action-row">
           <a mat-button routerLink="/register">{{ 'review.edit' | translate }}</a>
-          <button mat-flat-button class="cta" type="button" [disabled]="!accepted || busy() || !q.allAvailable || termsMissing()" (click)="pay()">
+          <button mat-flat-button class="cta" type="button" [disabled]="!accepted || busy() || !q.allAvailable || termsMissing() || !quoteCurrent()" (click)="pay()">
             <app-busy [busy]="busy()" [busyText]="'state.reserving' | translate">{{ 'review.continueToPayment' | translate: { amount: (q.payableTotal | inr) } }}</app-busy>
           </button>
         </mat-card-actions>
@@ -178,7 +245,7 @@ import { Quote } from '../core/public.models';
     </div>
   `,
 })
-export class ReviewComponent implements OnInit {
+export class ReviewComponent implements OnInit, OnDestroy {
   private readonly api = inject(PublicApiService);
   private readonly draft = inject(BookingDraftService);
   private readonly router = inject(Router);
@@ -193,6 +260,21 @@ export class ReviewComponent implements OnInit {
   /** The total could not be calculated because the server was unreachable (safe to ask again: read-only). */
   readonly loadRetryable = signal(false);
   accepted = false;
+
+  /** V13 choices, kept in the draft request so they survive edits and drive the idempotency key. */
+  readonly optOut = computed(() => !!this.request()?.subsidyOptOut);
+  readonly giftText = signal('');
+  readonly giftError = signal<string | null>(null);
+  /** A new total is being calculated after a choice changed (the old one stays visible). */
+  readonly requoting = signal(false);
+  /** The shown total does not match the current choices (gift being typed, or the last update failed). */
+  readonly stale = signal(false);
+  private giftPending = false;
+  private giftTimer: ReturnType<typeof setTimeout> | null = null;
+  private quoteSub: Subscription | null = null;
+
+  /** Payment is offered only for a total the backend calculated for exactly these choices. */
+  readonly quoteCurrent = computed(() => !this.requoting() && !this.stale() && !this.giftError());
 
   /** Bookings record the accepted terms version; the backend refuses them until one is published. */
   readonly termsMissing = computed(() => !!this.camp() && !this.camp()!.termsVersion);
@@ -223,33 +305,112 @@ export class ReviewComponent implements OnInit {
       this.router.navigate(['/register']);
       return;
     }
+    const gift = req.giftPaise ?? 0;
+    this.giftText.set(gift > 0 ? (gift % 100 === 0 ? String(gift / 100) : (gift / 100).toFixed(2)) : '');
     this.loadQuote();
   }
 
-  loadQuote(): void {
+  ngOnDestroy(): void {
+    this.clearGiftTimer();
+    this.quoteSub?.unsubscribe();
+  }
+
+  setOptOut(value: boolean): void {
+    this.updateChoices({ subsidyOptOut: value });
+  }
+
+  onGiftInput(text: string): void {
+    this.giftText.set(text);
+    const parsed = parseGiftRupees(text);
+    this.clearGiftTimer();
+    if ('error' in parsed) {
+      this.giftError.set(parsed.error === 'tooLarge' ? 'support.giftTooLarge' : 'support.giftInvalid');
+      this.giftPending = false;
+      return;
+    }
+    this.giftError.set(null);
+    if (parsed.paise === (this.request()?.giftPaise ?? 0)) {
+      this.giftPending = false;
+      this.stale.set(this.quote()?.giftAmount !== parsed.paise && !!this.quote());
+      return;
+    }
+    this.giftPending = true;
+    this.stale.set(true);
+    this.giftTimer = setTimeout(() => this.flushGift(), GIFT_DEBOUNCE_MS);
+  }
+
+  /** Applies a typed gift at once (blur, or the debounce ending). */
+  flushGift(): void {
+    this.clearGiftTimer();
+    if (!this.giftPending) {
+      return;
+    }
+    const parsed = parseGiftRupees(this.giftText());
+    this.giftPending = false;
+    if ('paise' in parsed) {
+      this.updateChoices({ giftPaise: parsed.paise });
+    }
+  }
+
+  /** Asks again for the total of the current choices after a failed update. */
+  requote(): void {
+    this.flushGift();
+    this.loadQuote(true);
+  }
+
+  private updateChoices(change: Pick<BookingRequest, 'subsidyOptOut' | 'giftPaise'>): void {
     const req = this.request();
     if (!req) {
       return;
     }
-    this.busy.set(true);
+    this.draft.setRequest({ ...req, ...change });
+    this.loadQuote(true);
+  }
+
+  private clearGiftTimer(): void {
+    if (this.giftTimer) {
+      clearTimeout(this.giftTimer);
+      this.giftTimer = null;
+    }
+  }
+
+  /** @param update keep the current total on screen while the new one is calculated (choice changed). */
+  loadQuote(update = false): void {
+    const req = this.request();
+    if (!req) {
+      return;
+    }
+    this.quoteSub?.unsubscribe(); // only the latest choices matter
+    if (update && this.quote()) {
+      this.requoting.set(true);
+      this.stale.set(true);
+    } else {
+      this.busy.set(true);
+    }
     this.error.set(null);
     this.loadRetryable.set(false);
-    this.api.quote(req).subscribe({
+    this.quoteSub = this.api.quote(req).subscribe({
       next: (q) => {
         this.quote.set(q);
         this.draft.setQuote(q);
         this.busy.set(false);
+        this.requoting.set(false);
+        this.stale.set(this.giftPending);
       },
       error: (e) => {
+        this.requoting.set(false);
         this.fail(e);
         this.loadRetryable.set(isConnectionError(e) || (e instanceof ApiError && e.code === 'RATE_LIMITED'));
+        if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && e.fieldErrors['giftPaise']) {
+          this.giftError.set('support.giftInvalid');
+        }
       },
     });
   }
 
   pay(): void {
     const req = this.request();
-    if (!req || !this.accepted) {
+    if (!req || !this.accepted || !this.quoteCurrent()) {
       return;
     }
     if (this.busy()) {

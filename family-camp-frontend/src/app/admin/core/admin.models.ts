@@ -221,6 +221,10 @@ export interface DashboardSummary {
     refundsProcessed: number;
     refundsPending: number;
     netCollections: number;
+    /** V13 */
+    fullPaymentBookings: number;
+    subsidyWaived: number;
+    giftOfferings: number;
   };
   payments: { capturedCount: number; failedCount: number; inProgressCount: number };
   exceptions: {
@@ -356,7 +360,11 @@ export interface BookingDetail {
   confirmedAt: string | null;
   cancelledAt: string | null;
   version: number;
-  totals: { revision: number; registration: number; accommodationGross: number; accommodationSubsidy: number; payable: number };
+  /** V13: subsidyOptOut = full accommodation amount chosen; feesTotal = registration + accommodationNet (no gift). */
+  totals: {
+    revision: number; registration: number; accommodationGross: number; accommodationSubsidy: number; payable: number;
+    subsidyOptOut: boolean; subsidyWaived: number; accommodationNet: number; gift: number; feesTotal: number;
+  };
   financials: { captured: number; manualCollected: number; refunded: number; balance: number };
   participants: {
     id: number;
@@ -372,7 +380,8 @@ export interface BookingDetail {
     matDormitory: 'MALE' | 'FEMALE' | null;
     accommodationPreference: string | null;
     nights: { night: string; type: string; pool: string; status: string; room: string | null }[];
-    charge: { registrationFee: number; accommodationGross: number; accommodationSubsidy: number; accommodationNet: number; payable: number } | null;
+    charge: { registrationFee: number; accommodationGross: number; accommodationSubsidy: number; accommodationNet: number; payable: number;
+      accommodationSubsidyWaived: number } | null;
   }[];
   paymentAttempts: {
     attemptNo: number;
@@ -589,6 +598,9 @@ export interface BookingEditInput {
   additionalMobile: string | null;
   email: string | null;
   participants: ParticipantEditInput[];
+  /** V13: booking-level subsidy choice and gift offering (paise); the backend re-prices and validates. */
+  subsidyOptOut: boolean;
+  giftPaise: number;
 }
 
 /** participantIds empty = the whole booking. */

@@ -79,7 +79,8 @@ describe('BookingDetailComponent', () => {
     maskedAdditionalMobile: null, maskedEmail: 'an•••@example.com', preferredLanguage: 'en', termsVersion: 'T1',
     termsAcceptedAt: null, createdAt: '2026-12-22T10:00:00+05:30', updatedAt: '2026-12-22T10:03:00+05:30',
     confirmedAt: null, cancelledAt: null, version: 1,
-    totals: { revision: 1, registration: 30000, accommodationGross: 60000, accommodationSubsidy: 30000, payable: 60000 },
+    totals: { revision: 1, registration: 30000, accommodationGross: 60000, accommodationSubsidy: 30000, payable: 60000,
+      subsidyOptOut: false, subsidyWaived: 0, accommodationNet: 30000, gift: 0, feesTotal: 60000 },
     financials: { captured: 60000, manualCollected: 0, refunded: 0, balance: 0 },
     participants: [], paymentAttempts: [], reviewCases: [], refunds: [], manualCollections: [], emails: [], modifications: [], duplicates: [], history: [],
   } as BookingDetail;

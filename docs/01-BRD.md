@@ -185,6 +185,10 @@ Two-night examples using the initial rates:
 
 One-night amounts are calculated using one night only. A no-accommodation participant pays ₹200 (adult) or ₹100 (child).
 
+### 5.7a Voluntary full payment and gift offering (approved 26 Dec 2026)
+
+Families with accommodation may pay the full accommodation amount without the MGH subsidy (default: subsidised; one choice per booking), and any booking may add an optional gift offering towards camp expenses (default ₹0, never refunded). Booking total = registration + accommodation gross − applied subsidy + gift. Both are stored on the booking and every price snapshot, shown to admins, reported (full-payment bookings, subsidy waived, gift offerings) and acknowledged in the confirmation and receipt emails. Details: docs/04 §5 "Voluntary full payment and gift offering".
+
 ### 5.8 Mobile number; no OTP
 
 - No OTP, SMS verification gateway or participant login will be implemented.

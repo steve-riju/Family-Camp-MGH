@@ -199,6 +199,29 @@ Example response:
 
 The example shows one adult choosing a bed for two nights. Quote values are recalculated at booking creation; do not trust a client-supplied amount.
 
+**V13 (approved 26 Dec 2026): subsidy choice and gift offering.** `POST /public/booking-quotes` and `POST /public/bookings` accept two optional fields:
+- `subsidyOptOut` (boolean, default `false`): pay the full accommodation amount. It is ignored without accommodation.
+- `giftPaise` (integer paise, default 0).
+
+A negative, decimal, non-numeric or over-ceiling gift returns `400 VALIDATION_ERROR` with `fieldErrors.giftPaise`. The gift is the only amount the client sends, and the backend validates it.
+
+The quote response adds:
+- `subsidyOptOut`: as applied.
+- `subsidyWaived`.
+- `subsidyAvailable`: the difference between the two choices.
+- `accommodationNet`.
+- `giftAmount`.
+- `feesTotal`: registration + accommodation net.
+
+Then `payableTotal = feesTotal + giftAmount`. Participant quotes add `accommodationSubsidyWaived`, and charge lines add `subsidyWaived`. The idempotency key covers both fields, because the request hash is taken over the whole body. The checkout `amount` and the Razorpay order equal the backend payable.
+
+Admin side:
+- `PATCH /admin/bookings/{ref}` and `/changes/preview` accept the same two fields; `null` keeps the current value.
+- Booking detail `totals` adds `subsidyOptOut`, `subsidyWaived`, `accommodationNet`, `gift` and `feesTotal`.
+- Dashboard `money` adds `fullPaymentBookings`, `subsidyWaived` and `giftOfferings` (paid bookings only).
+
+Public lookup does not show the gift.
+
 ### 3.4 Create booking and five-minute hold
 
 `POST /public/bookings`

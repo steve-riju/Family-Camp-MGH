@@ -19,6 +19,28 @@ export function formatInr(paise: number | null | undefined, lang: AppLanguage = 
   }).format(paise / 100);
 }
 
+/** Technical sanity ceiling, mirrors app.booking.gift-max-paise (₹1 crore); not a business limit. */
+export const GIFT_MAX_PAISE = 1_000_000_000;
+
+export type GiftParse = { paise: number } | { error: 'invalid' | 'tooLarge' };
+
+/**
+ * Rupees typed by the user ("500", "250.50", "1,000") → integer paise, without floating-point maths.
+ * Empty = 0. Negative, more than 2 decimals or anything else is invalid. UX only: the backend re-validates.
+ */
+export function parseGiftRupees(text: string | null | undefined): GiftParse {
+  const t = (text ?? '').replace(/[\s,₹]/g, '');
+  if (t === '') {
+    return { paise: 0 };
+  }
+  const m = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(t);
+  if (!m) {
+    return { error: 'invalid' };
+  }
+  const paise = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return paise > GIFT_MAX_PAISE ? { error: 'tooLarge' } : { paise };
+}
+
 /** Explicit calendar date ("15 January 2027") from an ISO date; no time-zone shift. */
 export function formatDate(isoDate: string | null | undefined, lang: AppLanguage = 'en'): string {
   if (!isoDate) {

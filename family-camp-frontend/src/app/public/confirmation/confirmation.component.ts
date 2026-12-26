@@ -58,6 +58,26 @@ import { CampDatePipe, InrPipe } from '../core/public-format';
         }
         @if (quote(); as q) {
           <p>{{ (paid() ? 'result.amountPaid' : 'payment.amount') | translate }}: <strong>{{ q.payableTotal | inr }}</strong></p>
+          @if (q.subsidyWaived > 0 || q.giftAmount > 0) {
+            <dl class="pub-price">
+              <div><dt>{{ 'price.registrationTotal' | translate }}</dt><dd>{{ q.registrationTotal | inr }}</dd></div>
+              @if (q.accommodationGross > 0) {
+                <div><dt>{{ 'price.accommodationNet' | translate }}</dt><dd>{{ q.accommodationNet | inr }}</dd></div>
+              }
+              @if (q.subsidyWaived > 0) {
+                <div><dt>{{ 'price.subsidyWaived' | translate }}</dt><dd>{{ q.subsidyWaived | inr }}</dd></div>
+              }
+              <div><dt>{{ 'price.gift' | translate }}</dt><dd>{{ q.giftAmount | inr }}</dd></div>
+            </dl>
+          }
+          @if (paid()) {
+            @if (q.subsidyOptOut && q.subsidyWaived > 0) {
+              <p class="notice notice--thanks" data-thanks="subsidy">{{ 'support.optOutThanks' | translate }}</p>
+            }
+            @if (q.giftAmount > 0) {
+              <p class="notice notice--thanks" data-thanks="gift">{{ 'support.giftThanks' | translate: { amount: (q.giftAmount | inr) } }}</p>
+            }
+          }
         }
         @if (request(); as req) {
           <p>{{ 'result.participantCount' | translate: { n: req.participants.length } }}</p>

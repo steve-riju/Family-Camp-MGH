@@ -38,9 +38,10 @@ const REQUEST: BookingRequest = {
 const QUOTE_NO_SUBSIDY: Quote = {
   currency: 'INR', registrationTotal: 10000, accommodationGross: 0, accommodationSubsidy: 0, grossTotal: 10000,
   subsidyTotal: 0, payableTotal: 10000, allAvailable: true, availability: [],
+  subsidyOptOut: false, subsidyWaived: 0, subsidyAvailable: 0, accommodationNet: 0, giftAmount: 0, feesTotal: 10000,
   participants: [{
     participantIndex: 0, ageCategory: 'CHILD', registrationFee: 10000, accommodationType: null, nightCount: 0,
-    accommodationGross: 0, accommodationSubsidy: 0, accommodationNet: 0, participantPayable: 10000, lines: [],
+    accommodationGross: 0, accommodationSubsidy: 0, accommodationSubsidyWaived: 0, accommodationNet: 0, participantPayable: 10000, lines: [],
   }],
 };
 

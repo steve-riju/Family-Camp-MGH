@@ -27,9 +27,25 @@ import com.family.camp.inventory.AccommodationType;
 public class BookingRequestValidator {
 
     private final int maxParticipants;
+    private final long giftMaxPaise;
 
     public BookingRequestValidator(AppProperties props) {
         this.maxParticipants = props.booking().maxParticipants();
+        this.giftMaxPaise = props.booking().giftMaxPaise();
+    }
+
+    /**
+     * V13: the booking's subsidy choice and gift, after validation. The gift must be whole paise (decimals are already
+     * refused by JSON binding), not negative, and within the technical ceiling app.booking.gift-max-paise (a guard
+     * against typing mistakes and overflow, not a business limit).
+     */
+    public PriceCalculator.Options priceOptions(BookingDetails req) {
+        Long gift = req.giftPaise();
+        if (gift != null && (gift < 0 || gift > giftMaxPaise)) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, ErrorCode.VALIDATION_ERROR.defaultMessage(),
+                    Map.of("giftPaise", gift < 0 ? "must not be negative" : "is larger than the portal can accept"));
+        }
+        return req.priceOptions();
     }
 
     public ValidatedBooking validate(BookingDetails req, int childMaxAge, List<LocalDate> campDates,

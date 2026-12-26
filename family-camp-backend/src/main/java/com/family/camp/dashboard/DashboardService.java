@@ -96,19 +96,27 @@ public class DashboardService {
                         rs.getLong(9), rs.getLong(10), rs.getBoolean(11)));
     }
 
+    /** A booking whose payment was received (unpaid bookings never reach these states; A8). */
+    static final String PAID_BOOKING = "booking_status IN ('CONFIRMED','PAYMENT_REVIEW','CANCELLED')"
+            + " AND payment_status IN ('PAID','PARTIALLY_REFUNDED','REFUNDED')";
+
     private Money money() {
         Map<String, Object> c = jdbc.queryForMap("""
                 SELECT COALESCE(SUM(registration_total_paise), 0)    AS registration,
                        COALESCE(SUM(accommodation_gross_paise), 0)   AS gross,
                        COALESCE(SUM(accommodation_subsidy_paise), 0) AS subsidy,
-                       COALESCE(SUM(payable_total_paise), 0)         AS payable
+                       COALESCE(SUM(payable_total_paise), 0)         AS payable,
+                       COALESCE(SUM(subsidy_opt_out), 0)             AS opted_out,
+                       COALESCE(SUM(accommodation_subsidy_waived_paise), 0) AS waived
                   FROM booking WHERE booking_status = 'CONFIRMED'""");
+        long gifts = scalar("SELECT COALESCE(SUM(gift_paise), 0) FROM booking WHERE " + PAID_BOOKING);
         long verified = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM payment_transaction WHERE status = 'CAPTURED'");
         long manual = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM manual_collection");
         long refunded = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM refund_record WHERE status = 'PROCESSED'");
         long refundPending = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM refund_record WHERE status = 'PENDING'");
         return new Money(num(c, "registration"), num(c, "gross"), num(c, "subsidy"), num(c, "payable"),
-                verified, manual, refunded, refundPending, verified + manual - refunded);
+                verified, manual, refunded, refundPending, verified + manual - refunded, num(c, "opted_out"),
+                num(c, "waived"), gifts);
     }
 
     private Payments payments() {

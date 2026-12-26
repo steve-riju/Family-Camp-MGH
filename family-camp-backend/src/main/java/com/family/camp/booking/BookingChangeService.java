@@ -49,6 +49,7 @@ import com.family.camp.inventory.HoldService.PoolNight;
 import com.family.camp.inventory.InventoryPool;
 import com.family.camp.inventory.Room;
 import com.family.camp.notification.EmailOutbox;
+import com.family.camp.notification.EmailRenderer;
 import com.family.camp.notification.NotificationService;
 import com.family.camp.pricing.PricingVersion;
 import com.family.camp.security.CurrentAdmin;
@@ -240,11 +241,12 @@ public class BookingChangeService {
         BookingDetails details = new BookingDetails(primary, primary,
                 keepContact ? booking.getAdditionalMobile() : req.additionalMobile(),
                 keepContact ? booking.getEmail() : req.email(), booking.getPreferredLanguage(), req.participants().stream().map(BookingChangeService::asRequest).toList(),
-                Boolean.TRUE);
+                Boolean.TRUE, req.subsidyOptOut() == null ? booking.isSubsidyOptOut() : req.subsidyOptOut(),
+                req.giftPaise() == null ? booking.getGiftPaise() : req.giftPaise());
         ValidatedBooking vb = validator.validate(details, pricing.getChildMaxAge(),
                 campDates.findAllByOrderBySortOrderAsc().stream().map(CampDate::getCampDate).toList(),
                 campNights.findAllByOrderBySortOrderAsc().stream().map(CampNight::getNightDate).toList());
-        PriceCalculator.Breakdown price = PriceCalculator.calculate(pricing, vb.participants());
+        PriceCalculator.Breakdown price = PriceCalculator.calculate(pricing, vb.participants(), validator.priceOptions(details));
 
         List<Long> ids = req.participants().stream().map(ParticipantEdit::participantId).collect(Collectors.toCollection(ArrayList::new));
         Map<Long, List<ParticipantAccommodationNight>> nights = liveNights(byId.keySet());
@@ -266,6 +268,15 @@ public class BookingChangeService {
         List<NewNight> add = new ArrayList<>();
         List<String> roomsReleased = new ArrayList<>();
         boolean priceChanged = false;
+        if (price.subsidyOptOut() != booking.isSubsidyOptOut()) {
+            priceChanged = true;
+            changes.add(price.subsidyOptOut() ? "Subsidy choice: full accommodation amount without the MGH subsidy"
+                    : "Subsidy choice: subsidised accommodation amount");
+        }
+        if (price.gift() != booking.getGiftPaise()) {
+            priceChanged = true;
+            changes.add("Gift offering: " + EmailRenderer.rupees(booking.getGiftPaise()) + " → " + EmailRenderer.rupees(price.gift()));
+        }
         for (ValidatedBooking.Participant v : vb.participants()) {
             Long id = ids.get(v.index());
             if (id == null) {
@@ -363,21 +374,22 @@ public class BookingChangeService {
         em.flush();
 
         int newRevision = previousRevision + 1;
-        Totals t = plan.revised();
+        PriceTotals t = plan.revised();
         BookingPriceSnapshot snapshot = BookingPriceSnapshot.revision(booking.getId(), newRevision, plan.pricingVersionId(),
-                t.registration(), t.gross(), t.subsidy(), adminId);
+                t, adminId);
         em.persist(snapshot);
         for (ParticipantCharge old : plan.keep()) {
             ParticipantCharge charge = new ParticipantCharge(snapshot, old.getParticipantId(), old.getEnteredAge(),
                     old.getAgeCategory(), old.getAccommodationType(), old.getNightCount(), old.getRegistrationFeePaise(),
-                    old.getAccommodationGrossPaise(), old.getAccommodationSubsidyPaise());
+                    old.getAccommodationGrossPaise(), old.getAccommodationSubsidyPaise(),
+                    old.getAccommodationSubsidyWaivedPaise());
             em.persist(charge);
             for (ChargeLine line : plan.keepLines().getOrDefault(old.getId(), List.of())) {
                 em.persist(new ChargeLine(charge, line.getLineType(), line.getNightDate(), line.getAccommodationType(),
-                        line.getGrossPaise(), line.getSubsidyPaise()));
+                        line.getGrossPaise(), line.getSubsidyPaise(), line.getSubsidyWaivedPaise()));
             }
         }
-        booking.applyRevision(newRevision, t.registration(), t.gross(), t.subsidy());
+        booking.applyRevision(newRevision, t);
         if (plan.whole()) {
             booking.cancel(now);
         }
@@ -396,15 +408,9 @@ public class BookingChangeService {
         return new ChangeResult(mod.getId(), p.difference(), p.settlement(), p);
     }
 
-    private record Totals(long registration, long gross, long subsidy) {
-        long payable() {
-            return registration + gross - subsidy;
-        }
-    }
-
     private record CancelPlan(boolean whole, List<Participant> targets, List<ParticipantAccommodationNight> nights,
             Map<Long, Alloc> release, Long pricingVersionId, List<ParticipantCharge> keep,
-            Map<Long, List<ChargeLine>> keepLines, Totals revised, List<String> changes, List<String> roomsReleased) {
+            Map<Long, List<ChargeLine>> keepLines, PriceTotals revised, List<String> changes, List<String> roomsReleased) {
     }
 
     private CancelPlan planCancel(Booking booking, CancelRequest req) {
@@ -444,9 +450,12 @@ public class BookingChangeService {
                 "select l from ChargeLine l where l.participantCharge in :c order by l.id", ChargeLine.class)
                 .setParameter("c", keep).getResultList().stream()
                 .collect(Collectors.groupingBy(l -> l.getParticipantCharge().getId(), TreeMap::new, Collectors.toList()));
-        Totals revised = new Totals(keep.stream().mapToLong(ParticipantCharge::getRegistrationFeePaise).sum(),
-                keep.stream().mapToLong(ParticipantCharge::getAccommodationGrossPaise).sum(),
-                keep.stream().mapToLong(ParticipantCharge::getAccommodationSubsidyPaise).sum());
+        long keptGross = keep.stream().mapToLong(ParticipantCharge::getAccommodationGrossPaise).sum();
+        // The gift stays with the booking even when everyone is cancelled: it is never refunded (approved, V13).
+        PriceTotals revised = new PriceTotals(keep.stream().mapToLong(ParticipantCharge::getRegistrationFeePaise).sum(),
+                keptGross, keep.stream().mapToLong(ParticipantCharge::getAccommodationSubsidyPaise).sum(),
+                booking.isSubsidyOptOut() && keptGross > 0,
+                keep.stream().mapToLong(ParticipantCharge::getAccommodationSubsidyWaivedPaise).sum(), booking.getGiftPaise());
 
         List<String> changes = new ArrayList<>();
         if (whole) {
@@ -588,20 +597,20 @@ public class BookingChangeService {
     private void writeRevision(Booking booking, int revision, Long pricingVersionId, PriceCalculator.Breakdown price,
             List<Long> ids, Long adminId) {
         BookingPriceSnapshot snapshot = BookingPriceSnapshot.revision(booking.getId(), revision, pricingVersionId,
-                price.registrationTotal(), price.accommodationGross(), price.accommodationSubsidy(), adminId);
+                price.totals(), adminId);
         em.persist(snapshot);
         for (PriceCalculator.ParticipantPrice pp : price.participants()) {
             ValidatedBooking.Participant p = pp.participant();
             ParticipantCharge charge = new ParticipantCharge(snapshot, ids.get(p.index()), (short) p.age(), p.ageCategory(),
                     p.accommodationType(), p.nights().size(), pp.registrationFee(), pp.accommodationGross(),
-                    pp.accommodationSubsidy());
+                    pp.accommodationSubsidy(), pp.accommodationSubsidyWaived());
             em.persist(charge);
             for (PriceCalculator.Line line : pp.lines()) {
                 em.persist(new ChargeLine(charge, ChargeLine.LineType.valueOf(line.lineType()), line.nightDate(), line.type(),
-                        line.gross(), line.subsidy()));
+                        line.gross(), line.subsidy(), line.subsidyWaived()));
             }
         }
-        booking.applyRevision(revision, price.registrationTotal(), price.accommodationGross(), price.accommodationSubsidy());
+        booking.applyRevision(revision, price.totals());
     }
 
     private BookingModification record(Booking booking, BookingModification.Type type, String reason, int previousRevision,

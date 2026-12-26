@@ -60,6 +60,14 @@ Booking reference, payable amount, Razorpay order/payment references (masked), v
 ### 3.10 Subsidy and financial summary
 Registration fee totals; accommodation gross charges; MGH subsidy; participant accommodation net; total payable; verified collections; recorded refunds; net collections; outstanding/pending amounts. Clearly label whether figures are booked, paid, refunded or estimated.
 
+V13 (approved 26 Dec 2026) adds:
+- Subsidy waived by families.
+- Gift offerings.
+- Bookings paying the full accommodation amount, and bookings with a gift.
+- A *Subsidy waived* column in the by-night section.
+
+The dashboard `Money` card shows full-payment bookings, subsidy waived and gift offerings of **paid** bookings (never unpaid checkouts). Gifts are never refunded, so a cancelled paid booking still counts its gift. The booking Excel export adds Registration, Accommodation net, Subsidy choice, Subsidy waived and Gift offering columns.
+
 ### 3.11 Cancellation and refund report
 Cancelled bookings/participants, reason, amount affected, refund eligibility decision (if policy exists), manually recorded refund amount/date/status/reference and admin actor.
 

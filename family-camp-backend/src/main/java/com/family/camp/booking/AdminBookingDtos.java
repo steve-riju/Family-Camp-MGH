@@ -32,7 +32,13 @@ public final class AdminBookingDtos {
             long paid,
             boolean openReview,
             OffsetDateTime createdAt,
-            OffsetDateTime confirmedAt) {
+            OffsetDateTime confirmedAt,
+            /** V13 (current revision): registration fees, accommodation after subsidy, subsidy choice/waived, gift. */
+            long registration,
+            long accommodationNet,
+            boolean subsidyOptOut,
+            long subsidyWaived,
+            long gift) {
     }
 
     /** Marks a suspected pair as different people (D6). */
@@ -71,8 +77,13 @@ public final class AdminBookingDtos {
             List<HistoryEntry> history) {
     }
 
-    /** Current price revision; {@code revision} > 1 means an admin change re-priced the booking. */
-    public record Totals(int revision, long registration, long accommodationGross, long accommodationSubsidy, long payable) {
+    /**
+     * Current price revision; {@code revision} > 1 means an admin change re-priced the booking. V13: subsidyOptOut
+     * (full accommodation amount chosen), subsidyWaived, accommodationNet, gift and feesTotal (registration +
+     * accommodation net, without the gift); payable = feesTotal + gift.
+     */
+    public record Totals(int revision, long registration, long accommodationGross, long accommodationSubsidy, long payable,
+            boolean subsidyOptOut, long subsidyWaived, long accommodationNet, long gift, long feesTotal) {
     }
 
     /** From v_booking_financials; balance > 0 means money still owed, < 0 means refund due. */
@@ -101,7 +112,7 @@ public final class AdminBookingDtos {
     }
 
     public record Charge(long registrationFee, long accommodationGross, long accommodationSubsidy, long accommodationNet,
-            long payable) {
+            long payable, long accommodationSubsidyWaived) {
     }
 
     public record PaymentAttempt(

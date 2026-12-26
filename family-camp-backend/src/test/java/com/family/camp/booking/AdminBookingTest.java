@@ -257,8 +257,8 @@ class AdminBookingTest {
             Sheet bookings = wb.getSheet("Bookings");
             assertThat(bookings.getLastRowNum()).isEqualTo(1); // header + 1 matching booking
             assertThat(bookings.getRow(1).getCell(0).getStringCellValue()).isEqualTo(a);
-            assertThat(bookings.getRow(0).getCell(15).getStringCellValue()).isEqualTo("Mobile (masked)");
-            assertThat(bookings.getRow(1).getCell(15).getStringCellValue()).isEqualTo("+91 ••••••3210");
+            assertThat(bookings.getRow(0).getCell(20).getStringCellValue()).isEqualTo("Mobile (masked)");
+            assertThat(bookings.getRow(1).getCell(20).getStringCellValue()).isEqualTo("+91 ••••••3210");
             Sheet participants = wb.getSheet("Participants");
             assertThat(participants.getLastRowNum()).isEqualTo(2);
             assertThat(participants.getRow(1).getCell(2).getStringCellValue()).isEqualTo("Anita Paul");
@@ -272,7 +272,8 @@ class AdminBookingTest {
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(withContact))) {
             Sheet bookings = wb.getSheet("Bookings");
             assertThat(bookings.getLastRowNum()).isEqualTo(2); // unpaid hidden, as on the default list
-            assertThat(bookings.getRow(0).getCell(15).getStringCellValue()).isEqualTo("Mobile");
+            assertThat(bookings.getRow(0).getCell(20).getStringCellValue()).isEqualTo("Mobile");
+            assertThat(bookings.getRow(0).getCell(16).getStringCellValue()).isEqualTo("Gift offering (₹)");
         }
         assertThat(db.count("SELECT COUNT(*) FROM audit_log WHERE action = 'REPORT_EXPORTED' "
                 + "AND JSON_EXTRACT(after_data, '$.includeContact') = true")).isEqualTo(1);

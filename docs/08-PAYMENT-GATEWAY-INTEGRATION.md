@@ -42,6 +42,7 @@ Razorpay is the selected payment gateway for full online payment. The backend cr
 - Persist amount, currency, receipt/reference, creation time and order status.
 - Never accept an amount from the browser as authoritative.
 - Ensure amount sent to Razorpay exactly equals backend booking payable in paise.
+- V13: that payable already includes the voluntary gift offering and the full accommodation amount when the subsidy is waived. It is still one order. The gift is validated server-side, and a capture of any other amount goes to payment review as before. The gift is never refunded, and refund caps on cancellation exclude it.
 - Do not put sensitive participant data in provider receipt/notes fields; use opaque references.
 
 ## 5. Checkout verification

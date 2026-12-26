@@ -153,11 +153,10 @@ public class CheckoutService {
         ValidatedBooking vb = priced.booking();
         PriceCalculator.Breakdown price = priced.breakdown();
         Booking booking = new Booking(references.next(), vb.primaryMobile(), vb.additionalMobile(), vb.email(),
-                vb.preferredLanguage(), priced.pricing().getId(), price.registrationTotal(), price.accommodationGross(),
-                price.accommodationSubsidy(), termsVersion, now);
+                vb.preferredLanguage(), priced.pricing().getId(), price.totals(), termsVersion, now);
         em.persist(booking);
         BookingPriceSnapshot snapshot = BookingPriceSnapshot.original(booking.getId(), priced.pricing().getId(),
-                price.registrationTotal(), price.accommodationGross(), price.accommodationSubsidy());
+                price.totals());
         em.persist(snapshot);
         List<ParticipantAccommodationNight> nightRows = new ArrayList<>();
         for (PriceCalculator.ParticipantPrice pp : price.participants()) {
@@ -177,11 +176,11 @@ public class CheckoutService {
             }
             ParticipantCharge charge = new ParticipantCharge(snapshot, participant.getId(), (short) p.age(),
                     p.ageCategory(), p.accommodationType(), p.nights().size(), pp.registrationFee(),
-                    pp.accommodationGross(), pp.accommodationSubsidy());
+                    pp.accommodationGross(), pp.accommodationSubsidy(), pp.accommodationSubsidyWaived());
             em.persist(charge);
             for (PriceCalculator.Line line : pp.lines()) {
                 em.persist(new ChargeLine(charge, ChargeLine.LineType.valueOf(line.lineType()), line.nightDate(),
-                        line.type(), line.gross(), line.subsidy()));
+                        line.type(), line.gross(), line.subsidy(), line.subsidyWaived()));
             }
         }
         em.flush();

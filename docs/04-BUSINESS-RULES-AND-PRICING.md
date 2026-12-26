@@ -70,6 +70,20 @@ For the booking:
 
 All calculations must be performed by the backend in integer paise. Never use floating-point currency arithmetic. Save price/rule snapshots on the booking and participant/accommodation line items so future configuration changes cannot alter historical amounts.
 
+### Voluntary full payment and gift offering (approved 26 Dec 2026)
+
+- **Subsidy choice.** A booking with accommodation may choose to pay the full (gross) accommodation amount instead of receiving the MGH subsidy. The default is the subsidised amount. It is one choice per booking and applies to every participant with accommodation. Without accommodation there is no choice: it is ignored and stored as `false`. Registration fees never change.
+- **Gift offering.** Optional, default ₹0, booking-level (never part of a participant's charge). The backend rejects negative amounts, decimals of paise, malformed values and amounts above a technical sanity ceiling (`app.booking.gift-max-paise`, default ₹1 crore). The ceiling is a typo/overflow guard, not a business limit.
+- **Formula.** `Booking payable = registration + accommodation gross − applied subsidy + gift`. With the opt-out, applied subsidy = 0 and *subsidy waived* = the subsidy that would have applied. Otherwise subsidy waived = 0.
+- The backend recalculates everything; the only amount the client sends is the gift. The Razorpay order amount equals the backend payable (one order).
+- Admins may change both the choice and the gift through the D9 edit flow (reason, audit, new price revision, recorded difference). Earlier snapshots stay unchanged.
+- **The gift is never refunded**, including on full cancellation. A whole cancellation keeps the gift as the booking's payable; refund caps exclude it.
+
+Example (configured prices): adult bed 2 nights + child mat 1 night.
+- Subsidised: ₹300 registration + ₹700 gross − ₹400 subsidy = **₹600**.
+- Full amount: ₹300 + ₹700 = **₹1,000** (₹400 subsidy waived).
+- Full amount with a ₹250.50 gift: **₹1,250.50**.
+
 ## 6. Verified examples
 
 | Participant | Accommodation | Nights | Registration | Gross stay | Subsidy | Net stay | Total payable |

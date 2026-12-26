@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 	@Test
 	void allMigrationsAppliedAndNonePending() {
 		var info = flyway.info();
-		assertThat(info.current().getVersion().getVersion()).isEqualTo("12");
+		assertThat(info.current().getVersion().getVersion()).isEqualTo("13");
 		assertThat(info.pending()).isEmpty();
 		assertThat(info.applied()).extracting(MigrationInfo::getState)
 				.allMatch(state -> state.isApplied() && !state.isFailed());

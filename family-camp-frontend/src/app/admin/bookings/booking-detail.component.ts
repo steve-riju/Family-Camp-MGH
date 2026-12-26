@@ -101,9 +101,14 @@ import { Observable } from 'rxjs';
         <section class="dash-card">
           <h2 class="dash-h">Amounts</h2>
           <dl class="bd-dl bd-dl--money">
+            <dt>Subsidy preference</dt>
+            <dd>@if (d.totals.accommodationGross === 0) { No accommodation } @else if (d.totals.subsidyOptOut) { Full amount (no MGH subsidy) } @else { Subsidised }</dd>
             <dt>Registration fees</dt><dd>{{ d.totals.registration | paise }}</dd>
             <dt>Accommodation, gross</dt><dd>{{ d.totals.accommodationGross | paise }}</dd>
             <dt>MGH subsidy</dt><dd>−{{ d.totals.accommodationSubsidy | paise }}</dd>
+            <dt>Subsidy waived</dt><dd>{{ d.totals.subsidyWaived | paise }}</dd>
+            <dt>Accommodation, final</dt><dd>{{ d.totals.accommodationNet | paise }}</dd>
+            <dt>Gift offering</dt><dd>{{ d.totals.gift | paise }}</dd>
             <dt class="dash-total">Payable</dt><dd class="dash-total">{{ d.totals.payable | paise }}</dd>
             <dt>Paid by Razorpay</dt><dd>{{ d.financials.captured | paise }}</dd>
             @if (d.financials.manualCollected) { <dt>Collected manually</dt><dd>{{ d.financials.manualCollected | paise }}</dd> }

@@ -246,12 +246,16 @@ class ReportFlowTest {
         JsonNode booked = section(money, 0).path("rows");
         long gross = booked.get(1).get(1).asLong();
         long subsidy = booked.get(2).get(1).asLong();
-        assertThat(booked.get(3).get(1).asLong()).isEqualTo(gross - subsidy);
-        assertThat(booked.get(4).get(1).asLong()).isEqualTo(paid);
+        assertThat(booked.get(3).get(1).asLong()).isZero(); // nobody waived the subsidy
+        assertThat(booked.get(4).get(1).asLong()).isEqualTo(gross - subsidy);
+        assertThat(booked.get(5).get(1).asLong()).isZero(); // no gift offerings
+        assertThat(booked.get(6).get(1).asLong()).isEqualTo(paid);
         assertThat(stat(money, "Net collections")).isEqualTo(paid);
         assertThat(stat(money, "Still to collect")).isZero();
-        assertThat(section(money, 3).path("totals").get(3).asLong()).isEqualTo(gross);
-        assertThat(section(money, 3).path("totals").get(5).asLong()).isEqualTo(gross - subsidy);
+        assertThat(stat(money, "Gift offerings")).isZero();
+        assertThat(section(money, 4).path("totals").get(3).asLong()).isEqualTo(gross);
+        assertThat(section(money, 4).path("totals").get(5).asLong()).isZero();
+        assertThat(section(money, 4).path("totals").get(6).asLong()).isEqualTo(gross - subsidy);
 
         assertThat(stat(report("refunds", ""), "Cancelled bookings")).isZero();
 

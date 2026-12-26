@@ -66,7 +66,8 @@ public class QuoteService {
         ValidatedBooking booking = validator.validate(req, pricing.getChildMaxAge(),
                 campDateRepository.findAllByOrderBySortOrderAsc().stream().map(CampDate::getCampDate).toList(),
                 campNightRepository.findAllByOrderBySortOrderAsc().stream().map(CampNight::getNightDate).toList());
-        return new Priced(booking, pricing, PriceCalculator.calculate(pricing, booking.participants()));
+        return new Priced(booking, pricing, PriceCalculator.calculate(pricing, booking.participants(),
+                validator.priceOptions(req)));
     }
 
     @Transactional(readOnly = true)
@@ -77,9 +78,9 @@ public class QuoteService {
         List<ParticipantQuote> participants = b.participants().stream().map(pp -> new ParticipantQuote(
                 pp.participant().index(), pp.participant().ageCategory(), pp.registrationFee(),
                 pp.participant().accommodationType(), pp.participant().nights().size(), pp.accommodationGross(),
-                pp.accommodationSubsidy(), pp.accommodationNet(), pp.payable(),
+                pp.accommodationSubsidy(), pp.accommodationSubsidyWaived(), pp.accommodationNet(), pp.payable(),
                 pp.lines().stream().map(l -> new ChargeLineView(l.lineType(), l.nightDate(), l.type(), l.gross(),
-                        l.subsidy(), l.net())).toList())).toList();
+                        l.subsidy(), l.subsidyWaived(), l.net())).toList())).toList();
 
         Map<String, Integer> requested = requestedPlaces(priced.booking());
         Map<String, InventoryPool> pools = new LinkedHashMap<>();
@@ -93,9 +94,11 @@ public class QuoteService {
         });
         boolean allAvailable = availability.stream().allMatch(AvailabilityView::available);
 
-        return new QuoteView("INR", b.registrationTotal(), b.accommodationGross(), b.accommodationSubsidy(),
-                b.registrationTotal() + b.accommodationGross(), b.accommodationSubsidy(), b.payableTotal(),
-                participants, availability, allAvailable, "INDICATIVE_ONLY");
+        PriceTotals t = b.totals();
+        return new QuoteView("INR", t.registration(), t.accommodationGross(), t.accommodationSubsidy(),
+                t.registration() + t.accommodationGross(), t.accommodationSubsidy(), t.payable(),
+                participants, availability, allAvailable, "INDICATIVE_ONLY", t.subsidyOptOut(), t.subsidyWaived(),
+                t.accommodationSubsidy() + t.subsidyWaived(), t.accommodationNet(), t.gift(), t.feesTotal());
     }
 
     /** Requested places per night/type/pool, in pool order. */

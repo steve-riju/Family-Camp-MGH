@@ -438,7 +438,9 @@ export class RegisterComponent implements OnInit {
     if (this.form.invalid) {
       return;
     }
-    this.draft.setRequest(this.toRequest());
+    // Keep the V13 support choices made on the review page when the family comes back to edit details.
+    const previous = this.draft.request();
+    this.draft.setRequest({ ...this.toRequest(), subsidyOptOut: previous?.subsidyOptOut, giftPaise: previous?.giftPaise });
     this.router.navigate(['/booking/review']);
   }
 

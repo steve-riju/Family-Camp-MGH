@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 /** D9 admin edits and cancellations (docs/10 §4.2): preview first, then apply with the version read. */
@@ -33,7 +34,11 @@ public final class BookingChangeDtos {
             @Size(max = 20) String primaryMobile,
             @Size(max = 20) String additionalMobile,
             @Size(max = 254) @Email String email,
-            @NotEmpty @Valid List<@NotNull ParticipantEdit> participants) {
+            @NotEmpty @Valid List<@NotNull ParticipantEdit> participants,
+            /** V13: null = keep the booking's current choice; true = full accommodation amount without subsidy. */
+            Boolean subsidyOptOut,
+            /** V13: null = keep the current gift; otherwise the corrected gift in paise (0 = none). */
+            @PositiveOrZero Long giftPaise) {
     }
 
     public record ParticipantEdit(

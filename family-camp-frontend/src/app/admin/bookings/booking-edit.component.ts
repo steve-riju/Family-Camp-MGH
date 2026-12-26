@@ -13,7 +13,7 @@ import { forkJoin } from 'rxjs';
 
 import { AdminApiService } from '../core/admin-api.service';
 import { BookingDetail, BookingEditInput, ChangePreview, ParticipantEditInput } from '../core/admin.models';
-import { PaisePipe, applyServerErrors } from '../core/format';
+import { PaisePipe, applyServerErrors, rupeesToPaise } from '../core/format';
 import { dayMonth } from '../core/labels';
 import { SkeletonComponent } from '../../core/ui/skeleton.component';
 import { BusyLabelComponent } from '../../core/ui/busy-label.component';
@@ -151,6 +151,18 @@ type Stay = '' | 'BED' | 'MAT';
         </section>
 
         <section class="dash-card">
+          <h2 class="dash-h">Subsidy and gift</h2>
+          <mat-checkbox formControlName="subsidyOptOut">Pay the full accommodation amount (no MGH subsidy)</mat-checkbox>
+          <p class="muted bd-note">One choice for the whole booking. It applies only to participants with accommodation.</p>
+          <mat-form-field appearance="outline">
+            <mat-label>Gift offering (₹)</mat-label>
+            <input matInput formControlName="gift" inputmode="decimal" maxlength="12" />
+            <mat-hint>0 for none. Never refunded, even if the booking is cancelled.</mat-hint>
+            @if (form.controls.gift.invalid) { <mat-error>Enter rupees with up to 2 decimals, for example 500 or 250.50.</mat-error> }
+          </mat-form-field>
+        </section>
+
+        <section class="dash-card">
           <h2 class="dash-h">Reason</h2>
           <mat-form-field appearance="outline" class="be-wide">
             <mat-label>Why is this booking being changed? (recorded in the audit log)</mat-label>
@@ -224,6 +236,8 @@ export class BookingEditComponent implements OnInit {
   readonly form = this.fb.nonNullable.group({
     contact: this.fb.nonNullable.group({ primaryMobile: [''], additionalMobile: [''], email: [''] }),
     people: this.fb.array<FormGroup>([]),
+    subsidyOptOut: [false],
+    gift: ['0', [Validators.required, Validators.pattern(/^\s*\d{1,8}(\.\d{1,2})?\s*$/)]],
     reason: ['', [Validators.maxLength(1000)]],
   });
 
@@ -253,6 +267,7 @@ export class BookingEditComponent implements OnInit {
           return;
         }
         this.booking = booking;
+        this.form.patchValue({ subsidyOptOut: booking.totals.subsidyOptOut, gift: String(booking.totals.gift / 100) });
         this.campDates.set(settings.campDates);
         this.nights.set(settings.accommodationNights);
         for (const p of booking.participants.filter((x) => x.status === 'ACTIVE')) {
@@ -345,6 +360,8 @@ export class BookingEditComponent implements OnInit {
       primaryMobile: this.changeContact() ? contact.primaryMobile.trim() : null,
       additionalMobile: this.changeContact() ? contact.additionalMobile.trim() || null : null,
       email: this.changeContact() ? contact.email.trim() || null : null,
+      subsidyOptOut: this.form.controls.subsidyOptOut.value,
+      giftPaise: rupeesToPaise(this.form.controls.gift.value) ?? -1,
       participants: this.people.controls.map((g) => {
         const v = g.getRawValue();
         const stay = v.stay as Stay;
@@ -367,8 +384,8 @@ export class BookingEditComponent implements OnInit {
 
   preview(): void {
     this.form.markAllAsTouched();
-    if (this.people.invalid) {
-      this.error.set('Check the highlighted participant details.');
+    if (this.people.invalid || this.form.controls.gift.invalid) {
+      this.error.set('Check the highlighted fields.');
       return;
     }
     const body = this.body();

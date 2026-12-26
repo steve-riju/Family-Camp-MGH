@@ -13,11 +13,13 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 /**
  * Public booking request/quote DTOs. Money in the responses is integer paise and always calculated by the
- * backend; the client never submits amounts.
+ * backend. The only amount a client submits is the voluntary gift (V13), which the backend validates and adds;
+ * the client never submits prices or totals.
  */
 public final class PublicBookingDtos {
 
@@ -33,7 +35,15 @@ public final class PublicBookingDtos {
             @Size(max = 2) String preferredLanguage,
             @NotEmpty @Valid List<@NotNull ParticipantRequest> participants,
             /** FR-PUB-10: required (true) when creating a booking; ignored by quotes. */
-            Boolean termsAccepted) {
+            Boolean termsAccepted,
+            /** V13: true = pay the full accommodation amount without the MGH subsidy. Null/false = subsidised (default). */
+            Boolean subsidyOptOut,
+            /** V13: voluntary gift offering in paise. Null/0 = none; whole paise only, never negative. */
+            @PositiveOrZero Long giftPaise) {
+
+        public PriceCalculator.Options priceOptions() {
+            return new PriceCalculator.Options(Boolean.TRUE.equals(subsidyOptOut), giftPaise == null ? 0 : giftPaise);
+        }
     }
 
     /** docs/10 §3.4 response. The key id is public by design; secrets never leave the server. */
@@ -74,12 +84,12 @@ public final class PublicBookingDtos {
     // ------------------------------------------------------------------ quote response
 
     public record ChargeLineView(String lineType, LocalDate nightDate, AccommodationType accommodationType,
-            long gross, long subsidy, long net) {
+            long gross, long subsidy, long subsidyWaived, long net) {
     }
 
     public record ParticipantQuote(int participantIndex, AgeCategory ageCategory, long registrationFee,
             AccommodationType accommodationType, int nightCount, long accommodationGross, long accommodationSubsidy,
-            long accommodationNet, long participantPayable, List<ChargeLineView> lines) {
+            long accommodationSubsidyWaived, long accommodationNet, long participantPayable, List<ChargeLineView> lines) {
     }
 
     /** Indicative only: whether the requested places are free right now (no counts are disclosed). */
@@ -87,9 +97,16 @@ public final class PublicBookingDtos {
             boolean available) {
     }
 
+    /**
+     * V13 fields: subsidyOptOut (as applied: false without accommodation), subsidyWaived (subsidy not taken),
+     * subsidyAvailable (the MGH subsidy this booking could receive = difference between the two choices),
+     * accommodationNet, giftAmount and feesTotal (registration + accommodation net, without the gift).
+     * payableTotal = feesTotal + giftAmount.
+     */
     public record QuoteView(String currency, long registrationTotal, long accommodationGross,
             long accommodationSubsidy, long grossTotal, long subsidyTotal, long payableTotal,
             List<ParticipantQuote> participants, List<AvailabilityView> availability, boolean allAvailable,
-            String inventoryAvailability) {
+            String inventoryAvailability, boolean subsidyOptOut, long subsidyWaived, long subsidyAvailable,
+            long accommodationNet, long giftAmount, long feesTotal) {
     }
 }

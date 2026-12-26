@@ -186,6 +186,7 @@ const NOTIFICATION_LABEL: Record<string, string> = {
             <dt>Registration fees</dt><dd>{{ d.money.registrationFees | paise }}</dd>
             <dt>Accommodation, gross</dt><dd>{{ d.money.accommodationGross | paise }}</dd>
             <dt>MGH subsidy</dt><dd>−{{ d.money.accommodationSubsidy | paise }}</dd>
+            <dt>Accommodation, after subsidy</dt><dd>{{ d.money.accommodationGross - d.money.accommodationSubsidy | paise }}</dd>
             <dt class="dash-total">Payable, confirmed bookings</dt><dd class="dash-total">{{ d.money.payable | paise }}</dd>
           </dl>
           <dl>
@@ -194,6 +195,11 @@ const NOTIFICATION_LABEL: Record<string, string> = {
             <dt>Refunds processed</dt><dd>−{{ d.money.refundsProcessed | paise }}</dd>
             <dt class="dash-total">Net collected</dt><dd class="dash-total">{{ d.money.netCollections | paise }}</dd>
             @if (d.money.refundsPending) { <dt>Refunds pending</dt><dd>{{ d.money.refundsPending | paise }}</dd> }
+          </dl>
+          <dl data-testid="support">
+            <dt>Paying full accommodation</dt><dd>{{ d.money.fullPaymentBookings }} {{ d.money.fullPaymentBookings === 1 ? 'booking' : 'bookings' }}</dd>
+            <dt>Subsidy waived</dt><dd>{{ d.money.subsidyWaived | paise }}</dd>
+            <dt>Gift offerings (paid)</dt><dd>{{ d.money.giftOfferings | paise }}</dd>
           </dl>
         </div>
         <p class="dash-sub">

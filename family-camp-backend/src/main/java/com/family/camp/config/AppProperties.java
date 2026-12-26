@@ -34,7 +34,7 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
             bootstrapAdmin = new BootstrapAdmin(null, null, null);
         }
         if (booking == null) {
-            booking = new Booking(null, null, 0);
+            booking = new Booking(null, null, 0, 0);
         }
         if (rateLimit == null) {
             rateLimit = new RateLimit(0, 0, 0, 0);
@@ -51,8 +51,10 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
      * @param holdDuration         accommodation checkout hold (A15: 5 minutes, env HOLD_DURATION)
      * @param referencePrefix      public booking reference prefix (approved format FC27-XXXXXX)
      * @param maxParticipants      request-size guard per booking (not an event capacity limit; D8)
+     * @param giftMaxPaise         V13 technical ceiling for one gift offering (typo/overflow guard, not a business
+     *                             limit; default ₹1 crore)
      */
-    public record Booking(Duration holdDuration, String referencePrefix, int maxParticipants) {
+    public record Booking(Duration holdDuration, String referencePrefix, int maxParticipants, long giftMaxPaise) {
         public Booking {
             if (holdDuration == null) {
                 holdDuration = Duration.ofMinutes(5);
@@ -62,6 +64,9 @@ public record AppProperties(ZoneId businessZone, Cors cors, Security security, B
             }
             if (maxParticipants <= 0) {
                 maxParticipants = 50;
+            }
+            if (giftMaxPaise <= 0) {
+                giftMaxPaise = 1_000_000_000L; // ₹1,00,00,000
             }
         }
     }

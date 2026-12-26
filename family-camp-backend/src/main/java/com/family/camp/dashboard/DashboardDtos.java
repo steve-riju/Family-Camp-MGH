@@ -69,7 +69,12 @@ public final class DashboardDtos {
             long manualCollections,
             long refundsProcessed,
             long refundsPending,
-            long netCollections) {
+            long netCollections,
+            /** V13: CONFIRMED bookings that chose the full accommodation amount, and the subsidy they waived. */
+            long fullPaymentBookings,
+            long subsidyWaived,
+            /** V13: gift offerings of paid bookings (never unpaid ones); never refunded, so cancelled ones count. */
+            long giftOfferings) {
     }
 
     /** Razorpay payment attempts by provider status. */
