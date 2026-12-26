@@ -38,6 +38,14 @@ export const PUBLIC_ROUTES: Routes = [
         path: 'refund-policy', data: { doc: 'refund-policy' }, title: 'Cancellation and refund policy',
         loadComponent: () => import('./legal/legal-page.component').then((m) => m.LegalPageComponent),
       },
+      {
+        path: 'gift-offering',
+        loadComponent: () => import('./gift/gift-offering.component').then((m) => m.GiftOfferingComponent),
+      },
+      {
+        path: 'gift-offering/receipt/:receipt',
+        loadComponent: () => import('./gift/gift-receipt.component').then((m) => m.GiftReceiptComponent),
+      },
       { path: 'booking/lookup', loadComponent: () => import('./lookup/lookup.component').then((m) => m.LookupComponent) },
       {
         path: '**', title: 'Page not found',

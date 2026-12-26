@@ -370,10 +370,73 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .venue__link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; color: var(--leaf-deep); font-weight: 500; }
 .venue__link mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
+/* -- V14 standalone gift offering: landing call-out, form and receipt */
+.gift-cta {
+  display: grid; gap: 16px; padding: 22px 20px; border-radius: 16px; background: var(--leaf); color: #fff;
+  .block__title { color: #fff; margin-bottom: 8px; }
+  p { margin: 0; color: rgba(255, 255, 255, 0.92); max-width: 60ch; }
+}
+.gift-cta__btn { mat-icon { font-size: 22px; width: 22px; height: 22px; } }
+@media (min-width: 720px) { .gift-cta { grid-template-columns: 1fr auto; align-items: center; padding: 26px 28px; } }
+
+.gift__lede { margin: -4px 0 16px; color: var(--ink-soft); max-width: 62ch; }
+.gift__fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
+.gift__legend { padding: 0; margin: 0 0 10px; font-weight: 600; font-size: 1.05rem; color: var(--leaf-deep); }
+.gift__fine { margin: -4px 0 12px; }
+.gift__quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.gift__chip {
+  min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid var(--leaf); background: #fff;
+  color: var(--leaf-deep); font: 600 1rem var(--font-body); cursor: pointer;
+  &.is-on { background: var(--leaf); color: #fff; }
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+.gift__amount input { font-size: 1.25rem; font-weight: 600; }
+.gift__summary {
+  display: grid; gap: 2px; margin: 8px 0 4px; padding: 14px 16px; border-radius: 12px; background: var(--leaf-tint);
+}
+.gift__summary-label { font-size: 0.92rem; color: var(--ink-soft); }
+.gift__summary-amount { font: 700 1.8rem/1.2 var(--font-display); color: var(--leaf-deep); }
+.gift__secure { display: flex; align-items: center; gap: 6px; mat-icon { font-size: 18px; width: 18px; height: 18px; } }
+.gift__thanks {
+  margin-bottom: 16px;
+  mat-icon { font-size: 40px; width: 40px; height: 40px; color: var(--turmeric-deep); }
+  .page-title { margin-top: 4px; }
+  p { margin: 0; max-width: 62ch; }
+}
+.gift-receipt {
+  border: 1px solid var(--line); border-radius: 16px; background: #fff; overflow: hidden; max-width: 640px;
+}
+.gift-receipt__head {
+  display: grid; gap: 2px; padding: 16px 20px; background: var(--leaf); color: #fff;
+}
+.gift-receipt__event { font: 700 1.3rem/1.2 var(--font-display); }
+.gift-receipt__title { font-weight: 600; color: var(--turmeric); }
+.gift-receipt__host { font-size: 0.9rem; opacity: 0.9; }
+.gift-receipt__amount {
+  display: grid; gap: 2px; margin: 0; padding: 16px 20px; border-bottom: 1px dashed var(--line);
+  span { font-size: 0.92rem; color: var(--ink-soft); }
+  b { font: 700 2rem/1.15 var(--font-display); color: var(--leaf-deep); }
+}
+.gift-receipt__facts {
+  display: grid; gap: 10px; margin: 0; padding: 16px 20px;
+  div { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 12px; }
+  dt { color: var(--ink-soft); font-size: 0.95rem; }
+  dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+}
+.gift-receipt__ref { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92rem; }
+.gift-receipt__verse {
+  margin: 0 20px; padding: 10px 14px; border-left: 3px solid var(--turmeric); background: #fdf8ec;
+  p { margin: 0; font-style: italic; }
+  cite { display: block; margin-top: 4px; font-size: 0.9rem; font-style: normal; color: var(--ink-soft); }
+}
+.gift-receipt__thanks { margin: 0; padding: 14px 20px 18px; }
+
 @media print {
   .site-header, .site-footer, .pub-no-print, .skip-link, app-help-contacts { display: none !important; }
   body { background: #fff; }
   .section-card.mat-mdc-card { border: 1px solid #999; }
+  .gift-receipt { border-color: #999; break-inside: avoid; }
+  .gift-receipt__head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* ================================================================ admin dashboard
@@ -553,6 +616,13 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .bd-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .bd-section-head .dash-h { margin: 0; }
 .rv-intro { margin: 0 0 12px; max-width: 70ch; }
+/* V14 standalone gift offerings (admin) */
+.go-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0 0 12px; padding: 12px 16px;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.go-summary dt { font-size: 0.82rem; color: var(--ink-soft); }
+.go-summary dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (min-width: 720px) { .go-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.go-sub { margin: 16px 0 8px; font-size: 1rem; }
 .rv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 .rv-filters mat-form-field { min-width: 220px; }
 .rv-needs { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }

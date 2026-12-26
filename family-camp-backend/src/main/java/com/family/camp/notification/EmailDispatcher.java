@@ -119,15 +119,18 @@ public class EmailDispatcher {
 
     private void deliver(long id) {
         var row = jdbc.queryForMap("""
-                SELECT booking_id, template_code, recipient_email, dedupe_key, attempt_count, max_attempts
+                SELECT booking_id, gift_offering_id, template_code, recipient_email, dedupe_key, attempt_count, max_attempts
                   FROM email_outbox WHERE id = ?""", id);
         int attempts = ((Number) row.get("attempt_count")).intValue();
         int max = ((Number) row.get("max_attempts")).intValue();
         Object bookingId = row.get("booking_id");
+        Object giftOfferingId = row.get("gift_offering_id");
         EmailOutbox.Template template = EmailOutbox.Template.valueOf((String) row.get("template_code"));
         Optional<EmailRenderer.Message> message;
         try {
-            message = bookingId == null ? Optional.empty()
+            message = giftOfferingId != null && template == EmailOutbox.Template.GIFT_OFFERING_RECEIPT
+                    ? renderer.renderGiftOffering(((Number) giftOfferingId).longValue())
+                    : bookingId == null ? Optional.empty()
                     : renderer.render(template, ((Number) bookingId).longValue(), (String) row.get("dedupe_key"));
         } catch (RuntimeException e) {
             log.warn("Email {} could not be prepared: {}", id, e.getClass().getSimpleName());

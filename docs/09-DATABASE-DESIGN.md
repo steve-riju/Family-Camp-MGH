@@ -313,6 +313,16 @@ All three are NOT NULL DEFAULT 0, so existing rows are unchanged. `participant_c
 
 Full detail: docs/17.
 
+**V14 (`V14__standalone_gift_offering.sql`, approved 26 Dec 2026).** These are the standalone gift offerings, independent of bookings (no `booking_id`). The migration is additive: three new tables, one nullable `email_outbox` column and a wider template CHECK.
+- `gift_offering`: the offering.
+  - Columns: unique `receipt_number` (`GIFT27-XXXXXX`), unique `access_token` (receipt secret), optional contributor name/mobile/email, `amount_paise` ≥ 100, status, unique `provider_order_id` / `provider_payment_id`, `verified_via`, `paid_at`, `refunded_paise` / `refund_status`, unique `idempotency_key` + `request_hash`, timestamps, `version`.
+  - CHECKs tie status to the order, payment and refund columns.
+- `gift_offering_payment`: one row per Razorpay payment id (unique). It holds the status, amount, method, how it was first verified, error details and `application_result` (APPLIED / DUPLICATE_PAYMENT / AMOUNT_MISMATCH). Rows are kept as history.
+- `gift_offering_refund`: recorded refunds (amount > 0, method, reference, mandatory reason, admin). Rows are only ever added.
+- `email_outbox.gift_offering_id` (FK) and template `GIFT_OFFERING_RECEIPT`. A CHECK makes that template require a gift offering and no booking.
+
+Full SQL: docs/17 "V14".
+
 Do not add a unique constraint to `primary_mobile`: one contact may create multiple bookings. Index it for lookup, and rate-limit lookup attempts at the API layer.
 
 #### `participant`

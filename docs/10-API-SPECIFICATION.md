@@ -327,6 +327,35 @@ If no room has been assigned, return `allocationStatus: "AWAITING_ALLOCATION"` a
 
 No OTP is used. This endpoint is a privacy-sensitive public lookup and must be disclosed as such to the user.
 
+### 3.7 Standalone gift offerings (V14, approved 26 Dec 2026)
+
+These endpoints are anonymous, rate-limited per client IP hash, always available and independent of bookings. The receipt secret (`accessToken`, 43 characters) travels only in request bodies. The frontend keeps it in the URL fragment (`/gift-offering/receipt/{receiptNumber}#t=…`), so it is never sent to a server in a URL.
+
+`POST /public/gift-offerings` (header `Idempotency-Key`, 16–64 characters [A-Za-z0-9_-])
+```json
+{ "amountPaise": 50000, "contributorName": null, "contributorMobile": "98765 43210", "contributorEmail": null }
+```
+- `200` → offering (below) with `status: PENDING` and `razorpay {keyId, orderId}`.
+- `400 VALIDATION_ERROR` (`fieldErrors.amountPaise` / `contributorName` / `contributorMobile` / `contributorEmail`).
+- `409 PAYMENT_ALREADY_PROCESSED`: same key, different body.
+- `502 PAYMENT_PROVIDER_UNAVAILABLE`: retry with the same key.
+
+`POST /public/gift-offerings/verify`, body `{receiptNumber, accessToken, razorpayOrderId, razorpayPaymentId, razorpaySignature}`.
+- Returns the offering after server-side verification.
+- An order that is not this offering's, a bad signature or a payment from another order → `422 PAYMENT_AMOUNT_MISMATCH`.
+- Razorpay unreachable → `502 PAYMENT_PROVIDER_UNAVAILABLE`. The client then shows "checking", never "failed".
+- Repeating the call is safe.
+
+`POST /public/gift-offerings/status`, body `{receiptNumber, accessToken, refresh}`.
+- Returns the offering. `refresh: true` asks Razorpay first (a safe check that never creates a payment).
+- An unknown receipt or a wrong token → `404 NOT_FOUND`; the response does not reveal which one was wrong.
+
+**Offering response fields**
+- `receiptNumber`, `accessToken`, `amountPaise`, `currency`.
+- `status`: PENDING | SUCCESSFUL | FAILED | NOT_COMPLETED | REFUNDED | PARTIALLY_REFUNDED.
+- `razorpay`: only while the offering can still be paid.
+- `receipt`: only when SUCCESSFUL or partially refunded, built from persisted data. Fields: `eventName`, `receiptNumber`, contributor name/mobile/email (null when not given), `amountPaise`, `paidAt` (IST offset), `paymentReference`, `refundedPaise`.
+
 ## 4. Admin APIs
 
 All `/admin/**` endpoints require admin authentication and authorization. Use pagination for list endpoints and record audit events for mutations.
@@ -458,6 +487,20 @@ The app records the refund; it does not automatically initiate it in Razorpay un
 | GET | `/admin/reports/export` | CSV/XLSX export for selected report/filter |
 
 Restrict exports to authorised admins and log export activity.
+
+### 4.x Standalone gift offerings (V14)
+
+- `GET /admin/gift-offerings` returns a page `{items[], page, size, total, summary{successfulCount, collectedPaise, refundedPaise, netPaise}}`.
+  - Query parameters: `q`, `status`, `from`, `to` (IST dates), `sort` = date|receipt|name|amount|status, `direction` = asc|desc, `page`, `size` ≤ 100.
+  - Each item has: id, receipt, contributor fields, amount, refunded, display status, payment reference, `paidAt`, `createdAt` (IST offsets).
+- `GET /admin/gift-offerings/{id}` returns the detail: order and payment ids, payment and refund status, `verifiedVia`, payment attempts, refunds (with admin), email receipt rows and `version`.
+- `POST /admin/gift-offerings/{id}/refunds`, body `{version, amountPaise, method, externalReference, reason}`.
+  - Stale version → `409 CONCURRENT_MODIFICATION`.
+  - Offering not paid → `409 INVALID_STATE_TRANSITION`.
+  - Amount above the remainder, or a blank reason → `400 VALIDATION_ERROR`.
+  - Audited.
+- Report `GET /admin/reports/gifts` and export `GET /admin/reports/export?report=gifts&format=csv|xlsx`, with `from`/`to`/`q`. See docs/12 §3.10.
+- Dashboard `money` adds `standaloneGiftCount` and `standaloneGiftNet`. They are not part of `netCollections`, which stays booking-only.
 
 ## 5. Razorpay webhook
 

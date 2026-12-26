@@ -46,6 +46,10 @@ public enum ReportType {
     REFUNDS("refunds", "Cancellations and refunds", "Money",
             "Cancelled bookings and participants, and every recorded refund.",
             List.of("from", "to", "q")),
+    GIFTS("gifts", "Gift offerings", "Money",
+            "Standalone gift offerings (no booking) and gifts added to bookings, shown separately: collected, "
+                    + "pending, failed, refunded and net.",
+            List.of("from", "to", "q")),
     AUDIT("audit", "Audit report", "Admin",
             "Admin actions by person, date, action and target.",
             List.of("from", "to", "q"));

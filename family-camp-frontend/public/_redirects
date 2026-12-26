@@ -6,9 +6,11 @@
 /register                  /  200
 /booking/review            /  200
 /booking/lookup            /  200
+/gift-offering             /  200
 /privacy                   /  200
 /refund-policy             /  200
 /admin                     /  200
 /booking/payment/*         /  200
 /booking/confirmation/*    /  200
+/gift-offering/receipt/*   /  200
 /admin/*                   /  200

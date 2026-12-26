@@ -189,7 +189,7 @@ class ReportFlowTest {
         long paid = payable(a) + payable(b);
 
         JsonNode catalog = json.readTree(mvc.perform(get(R).with(as(admin))).andReturn().getResponse().getContentAsString()).path("data");
-        assertThat(catalog.path("reports")).hasSize(14);
+        assertThat(catalog.path("reports")).hasSize(15); // V14 adds "gifts"
         assertThat(catalog.path("days")).hasSize(3);
         assertThat(catalog.path("nights")).hasSize(2);
 

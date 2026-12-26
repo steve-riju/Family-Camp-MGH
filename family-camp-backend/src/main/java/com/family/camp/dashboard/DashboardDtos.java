@@ -74,7 +74,11 @@ public final class DashboardDtos {
             long fullPaymentBookings,
             long subsidyWaived,
             /** V13: gift offerings of paid bookings (never unpaid ones); never refunded, so cancelled ones count. */
-            long giftOfferings) {
+            long giftOfferings,
+            /** V14 standalone gift offerings (no booking): verified successful count and amount net of refunds. Kept
+             * separate from booking money; netCollections does not include them. */
+            long standaloneGiftCount,
+            long standaloneGiftNet) {
     }
 
     /** Razorpay payment attempts by provider status. */

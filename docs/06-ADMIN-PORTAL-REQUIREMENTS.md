@@ -82,6 +82,16 @@ Show participant-level paid requests awaiting room assignment. Admin manually as
 
 Payment screen must distinguish booking status from payment status. Show Razorpay order, attempts, verified payment, webhook history and reconciliation result. Never store API secrets in UI or expose complete webhook payloads. Late payment after expired hold must enter review. Manual refund recording captures amount, currency, date, reason, method/reference, external processing reference and admin. The app records, but does not initiate, refunds under the current scope.
 
+### Standalone gift offerings (V14, approved 26 Dec 2026)
+
+Menu item *Standalone gift offerings* (`/admin/gift-offerings`).
+- **List columns:** receipt number, contributor name (or *Anonymous*), email, mobile, amount, status, Razorpay payment reference and payment date.
+- **Search** by receipt, name, email, payment reference or mobile (3+ digits). **Filters:** status and IST date range (payment date, else created date). Sorting by date, receipt, name, amount or status; pagination.
+- A summary shows successful offerings, collected, refunded and net for the current filter.
+- **Detail:** contributor, amount, status, Razorpay order and payment ids, method, how it was verified (checkout, webhook or reconciliation), payment attempts (including duplicate or mismatched captures), email receipt status and the refund history.
+- **Record refund** (paid offerings only): amount ≤ remaining, method, reference, mandatory reason. Sends the `version` read; audited as `GIFT_OFFERING_REFUND_RECORDED`.
+- The dashboard shows standalone offerings (successful count, net of refunds) separately from booking money. The *Gift offerings* report covers both kinds apart (docs/12 §3.10).
+
 ## 9. Pricing and launch lock
 
 Before launch, authorised admins can configure Adult/Child registration fees, Bed/Mat gross rates and subsidies. Show a complete preview and require explicit confirmation. When public registration is activated, lock the pricing version. Backend must reject edits after lock. Retain immutable historical snapshots. Provide no ordinary “unlock” action after launch; any exceptional correction needs a separately approved governance process.

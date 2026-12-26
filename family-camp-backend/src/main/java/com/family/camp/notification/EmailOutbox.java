@@ -24,7 +24,9 @@ import org.hibernate.generator.EventType;
 public class EmailOutbox {
 
 	public enum Template {
-		BOOKING_CONFIRMATION, PAYMENT_RECEIPT, ROOM_ALLOCATION, BOOKING_MODIFIED, BOOKING_CANCELLED, REFUND_RECORDED
+		BOOKING_CONFIRMATION, PAYMENT_RECEIPT, ROOM_ALLOCATION, BOOKING_MODIFIED, BOOKING_CANCELLED, REFUND_RECORDED,
+		/** V14 standalone gift offering receipt; tied to gift_offering_id, never to a booking. */
+		GIFT_OFFERING_RECEIPT
 	}
 
 	public enum Status { PENDING, SENDING, SENT, FAILED, DEAD }
@@ -35,6 +37,9 @@ public class EmailOutbox {
 
 	@Column(name = "booking_id", updatable = false)
 	private Long bookingId;
+
+	@Column(name = "gift_offering_id", updatable = false)
+	private Long giftOfferingId;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "template_code", nullable = false, updatable = false)
@@ -84,5 +89,12 @@ public class EmailOutbox {
 		this.attemptCount = 0;
 		this.maxAttempts = 6;
 		this.nextAttemptAt = now;
+	}
+
+	/** Receipt for a standalone gift offering (V14). */
+	public static EmailOutbox giftOfferingReceipt(Long giftOfferingId, String recipientEmail, String dedupeKey, Instant now) {
+		EmailOutbox e = new EmailOutbox(null, Template.GIFT_OFFERING_RECEIPT, recipientEmail, dedupeKey, now);
+		e.giftOfferingId = giftOfferingId;
+		return e;
 	}
 }

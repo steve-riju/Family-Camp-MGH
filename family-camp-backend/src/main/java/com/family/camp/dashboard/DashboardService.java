@@ -97,7 +97,7 @@ public class DashboardService {
     }
 
     /** A booking whose payment was received (unpaid bookings never reach these states; A8). */
-    static final String PAID_BOOKING = "booking_status IN ('CONFIRMED','PAYMENT_REVIEW','CANCELLED')"
+    public static final String PAID_BOOKING = "booking_status IN ('CONFIRMED','PAYMENT_REVIEW','CANCELLED')"
             + " AND payment_status IN ('PAID','PARTIALLY_REFUNDED','REFUNDED')";
 
     private Money money() {
@@ -113,10 +113,13 @@ public class DashboardService {
         long verified = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM payment_transaction WHERE status = 'CAPTURED'");
         long manual = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM manual_collection");
         long refunded = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM refund_record WHERE status = 'PROCESSED'");
+        Map<String, Object> standalone = jdbc.queryForMap("""
+                SELECT COUNT(*) AS n, COALESCE(SUM(amount_paise - refunded_paise), 0) AS net
+                  FROM gift_offering WHERE status = 'PAID'""");
         long refundPending = scalar("SELECT COALESCE(SUM(amount_paise), 0) FROM refund_record WHERE status = 'PENDING'");
         return new Money(num(c, "registration"), num(c, "gross"), num(c, "subsidy"), num(c, "payable"),
                 verified, manual, refunded, refundPending, verified + manual - refunded, num(c, "opted_out"),
-                num(c, "waived"), gifts);
+                num(c, "waived"), gifts, num(standalone, "n"), num(standalone, "net"));
     }
 
     private Payments payments() {

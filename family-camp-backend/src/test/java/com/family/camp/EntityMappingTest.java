@@ -65,7 +65,7 @@ class EntityMappingTest {
 				   AND TABLE_NAME <> 'flyway_schema_history'""", String.class));
 
 		assertThat(mapped).doesNotHaveDuplicates();
-		assertThat(Set.copyOf(mapped)).isEqualTo(tables).hasSize(34);
+		assertThat(Set.copyOf(mapped)).isEqualTo(tables).hasSize(37);
 	}
 
 	@Test

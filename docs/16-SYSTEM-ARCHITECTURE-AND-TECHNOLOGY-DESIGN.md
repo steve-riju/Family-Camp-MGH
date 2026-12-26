@@ -282,6 +282,15 @@ Recommended implementation:
 - Do not include unnecessary sensitive details in email.
 - Record delivery state (`PENDING`, `SENT`, `FAILED`) and provider message ID if available.
 
+V14 adds the standalone gift offering receipt (`GIFT_OFFERING_RECEIPT`, English).
+- **When:** queued in the same transaction that marks the offering paid, and only if an email was given.
+- **Duplicates:** the dedupe key `GIFT_OFFERING_RECEIPT:gift:{id}` means webhook redelivery or a repeated verify never sends a second copy.
+- **Subject:** "Thank You for Your Gift Offering – Family Camp 2027".
+- **Greeting:** "Dear {name}," or "Dear friend," when no name was given.
+- **Content:** receipt number, payment date, Razorpay reference, status *Successful*, amount, 2 Corinthians 9:7 (NIV).
+- **Signature:** "Family Camp Organising Team / Madurai Gospel Hall".
+- **Rendering:** at send time from persisted data, and only while the offering is paid.
+
 Still confirm whether admin edits, cancellation and refund events should also trigger emails.
 
 ## 10. Deployment topology

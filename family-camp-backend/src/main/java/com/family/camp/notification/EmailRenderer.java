@@ -52,6 +52,47 @@ public class EmailRenderer {
         };
     }
 
+    /** 2 Corinthians 9:7 (NIV), shown on the standalone gift offering receipt (page and email). */
+    public static final String GIFT_VERSE = "\"Each of you should give what you have decided in your heart to give, not reluctantly or "
+            + "under compulsion, for God loves a cheerful giver.\" \u2014 2 Corinthians 9:7 (NIV)";
+
+    /**
+     * V14 standalone gift offering receipt (English only). Rendered from the persisted offering at send time; empty
+     * (the worker marks the row dead) if the offering is not a verified payment.
+     */
+    public Optional<Message> renderGiftOffering(long giftOfferingId) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT receipt_number, contributor_name, amount_paise, provider_payment_id, paid_at, status
+                  FROM gift_offering WHERE id = ?""", giftOfferingId);
+        if (rows.isEmpty() || !"PAID".equals(rows.get(0).get("status"))) {
+            return Optional.empty();
+        }
+        Map<String, Object> g = rows.get(0);
+        Map<String, Object> s = jdbc.queryForMap(
+                "SELECT event_name, public_help_phone, public_help_email FROM camp_settings ORDER BY id LIMIT 1");
+        String event = (String) s.get("event_name");
+        String name = (String) g.get("contributor_name");
+        String receipt = (String) g.get("receipt_number");
+        Body b = new Body(event, (String) s.get("public_help_phone"), (String) s.get("public_help_email"),
+                name == null || name.isBlank() ? "Dear friend," : "Dear " + name + ",",
+                "You received this email because this address was given with gift offering " + receipt + ".",
+                List.of("Family Camp Organising Team", "Madurai Gospel Hall"));
+        b.para("Thank you for your generous gift offering towards " + event + ".");
+        b.para("We have successfully received your contribution.");
+        b.heading("Gift Offering Receipt");
+        Map<String, String> facts = new LinkedHashMap<>();
+        facts.put("Receipt Number", receipt);
+        facts.put("Payment Date", stamp(g.get("paid_at")));
+        facts.put("Payment Reference", (String) g.get("provider_payment_id"));
+        facts.put("Payment Status", "Successful");
+        b.facts(facts, "Offering Amount", rupees(num(g.get("amount_paise"))));
+        b.quote(GIFT_VERSE);
+        b.para("Your generosity will help support the expenses of " + event + ".");
+        b.para("We sincerely appreciate your support.");
+        b.para("Thank you and God bless you!");
+        return Optional.of(b.build("Thank You for Your Gift Offering \u2013 " + event));
+    }
+
     // ------------------------------------------------------------------ templates
 
     private Message confirmation(Context c) {
@@ -367,19 +408,39 @@ public class EmailRenderer {
 
     /** Plain-text and HTML bodies built side by side; every dynamic value is HTML-escaped. */
     private static final class Body {
-        private final Context c;
+        private final String event;
+        private final String helpPhone;
+        private final String helpEmail;
+        private final String footer;
+        private final List<String> signature;
         private final StringBuilder text = new StringBuilder();
         private final StringBuilder html = new StringBuilder();
 
         Body(Context c) {
-            this.c = c;
-            text.append("Dear participant,\n\n");
-            html.append("<p>Dear participant,</p>");
+            this(c.event, c.helpPhone, c.helpEmail, "Dear participant,",
+                    "You received this email because this address was given when booking " + c.reference + ".",
+                    List.of("Madurai Gospel Hall"));
+        }
+
+        Body(String event, String helpPhone, String helpEmail, String greeting, String footer, List<String> signature) {
+            this.event = event;
+            this.helpPhone = helpPhone;
+            this.helpEmail = helpEmail;
+            this.footer = footer;
+            this.signature = signature;
+            text.append(greeting).append("\n\n");
+            html.append("<p>").append(esc(greeting)).append("</p>");
         }
 
         void para(String s) {
             text.append(s).append("\n\n");
             html.append("<p>").append(esc(s)).append("</p>");
+        }
+
+        void quote(String s) {
+            text.append(s).append("\n\n");
+            html.append("<p style=\"margin:16px 0;padding:8px 16px;border-left:3px solid #E8A317;font-style:italic;color:#33443b\">")
+                    .append(esc(s)).append("</p>");
         }
 
         void heading(String s) {
@@ -425,24 +486,24 @@ public class EmailRenderer {
 
         Message build(String subject) {
             List<String> help = new ArrayList<>();
-            if (c.helpPhone != null && !c.helpPhone.isBlank()) {
-                help.add("phone " + c.helpPhone);
+            if (helpPhone != null && !helpPhone.isBlank()) {
+                help.add("phone " + helpPhone);
             }
-            if (c.helpEmail != null && !c.helpEmail.isBlank()) {
-                help.add("email " + c.helpEmail);
+            if (helpEmail != null && !helpEmail.isBlank()) {
+                help.add("email " + helpEmail);
             }
             if (!help.isEmpty()) {
                 para("Questions? Contact the organisers by " + String.join(" or ", help) + ".");
             }
-            text.append("Madurai Gospel Hall\n").append(c.event).append("\n");
-            String footer = "You received this email because this address was given when booking " + c.reference + ".";
+            signature.forEach(line -> text.append(line).append("\n"));
+            text.append(event).append("\n");
             text.append("\n").append(footer).append("\n");
             String page = "<!DOCTYPE html><html><body style=\"margin:0;background:#f3f7f4\">"
                     + "<div style=\"max-width:600px;margin:0 auto;padding:24px;font-family:Arial,Helvetica,sans-serif;"
                     + "color:#1c2a23;line-height:1.5;background:#ffffff\">"
-                    + "<div style=\"font-size:20px;font-weight:700;color:#1F5C45;margin-bottom:16px\">" + esc(c.event) + "</div>"
+                    + "<div style=\"font-size:20px;font-weight:700;color:#1F5C45;margin-bottom:16px\">" + esc(event) + "</div>"
                     + html
-                    + "<p style=\"margin-top:24px\">Madurai Gospel Hall</p>"
+                    + "<p style=\"margin-top:24px\">" + String.join("<br>", signature.stream().map(Body::esc).toList()) + "</p>"
                     + "<p style=\"font-size:12px;color:#6b7a72;border-top:1px solid #dfe7e2;padding-top:12px\">"
                     + esc(footer) + "</p></div></body></html>";
             return new Message(subject, text.toString(), page);

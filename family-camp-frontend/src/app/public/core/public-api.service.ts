@@ -7,6 +7,9 @@ import { ApiResponse } from '../../core/api/api-response';
 import {
   BookingRequest,
   Checkout,
+  GiftOffering,
+  GiftOfferingRequest,
+  GiftOfferingVerifyRequest,
   LookupBooking,
   PoolAvailability,
   PublicCamp,
@@ -52,6 +55,27 @@ export class PublicApiService {
   retryPayment(reference: string, mobile: string): Observable<Checkout> {
     return this.http
       .post<ApiResponse<Checkout>>(`${this.base}/bookings/${encodeURIComponent(reference)}/payment-attempts`, { mobile })
+      .pipe(map(unwrap));
+  }
+
+  // ---- V14 standalone gift offerings: separate from bookings. The receipt link token travels in bodies only.
+
+  createGiftOffering(req: GiftOfferingRequest, idempotencyKey: string): Observable<GiftOffering> {
+    return this.http
+      .post<ApiResponse<GiftOffering>>(`${this.base}/gift-offerings`, req, {
+        headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }),
+      })
+      .pipe(map(unwrap));
+  }
+
+  verifyGiftOffering(req: GiftOfferingVerifyRequest): Observable<GiftOffering> {
+    return this.http.post<ApiResponse<GiftOffering>>(`${this.base}/gift-offerings/verify`, req).pipe(map(unwrap));
+  }
+
+  /** refresh = ask the backend to re-check an unpaid offering with Razorpay (never starts a payment). */
+  giftOfferingStatus(receiptNumber: string, accessToken: string, refresh = false): Observable<GiftOffering> {
+    return this.http
+      .post<ApiResponse<GiftOffering>>(`${this.base}/gift-offerings/status`, { receiptNumber, accessToken, refresh })
       .pipe(map(unwrap));
   }
 

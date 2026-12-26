@@ -22,7 +22,7 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
 - Controllers thin; rules in services; DTOs only (never expose entities).
 - Responses: `common.response.ApiResponse` envelope `{success, data | error{code,message,fieldErrors}, meta{requestId}}`.
 - Errors: throw `common.exception.BusinessException(ErrorCode)`; `GlobalExceptionHandler` maps everything. Never leak stack traces/SQL/provider payloads.
-- Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V13 + `R__reporting_views`; V1–V11 from approved `docs/17` v0.3, V12 = `duplicate_dismissal`, V13 = `subsidy_waiver_and_gift`); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
+- Schema owned by **Flyway** (`src/main/resources/db/migration`, V1–V14 + `R__reporting_views`; V1–V11 from approved `docs/17` v0.3, V12 = `duplicate_dismissal`, V13 = `subsidy_waiver_and_gift`, V14 = `standalone_gift_offering`); Hibernate `ddl-auto=validate`. Never edit an applied migration; add a new one and explain its impact first. No triggers.
 - Concurrency (docs/17 §7): lock order booking → payment_order → payment_transaction → accommodation_hold → room → inventory_pool (ids asc); admin setup prefixes building → floor → room. Lock the parent before inserting children; conditional status updates; no locks across transactions or provider calls. Read ids with scalar queries before a locked read (a locked query does not refresh an already-loaded entity); pools are locked via `em.refresh(p, PESSIMISTIC_WRITE)`.
 - Money = integer paise (`long`). Timestamps stored UTC; business rules use `app.business-zone` (Asia/Kolkata). Camp dates are `DATE`.
 - Secrets only via env vars (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, later Razorpay/email). Never commit them; never log PII/secrets.
@@ -87,6 +87,12 @@ Camp 15–17 Jan 2027; registration 26 Dec 2026 – 15 Jan 2027 (IST). Mobile-fi
     - payable = reg + gross − subsidy + gift.
     - Admins may edit both via D9.
     - Public lookup never shows the gift.
+37. Standalone gift offering (26 Dec 2026, V14, package `gift`): landing-page gift with no booking.
+    - Always available, independent of the registration window. Only the amount is required (≥ ₹1). Name, mobile and email are optional; anonymous is allowed.
+    - `app.gift-offering.max-paise` (₹1 crore) is a technical guard, not a business limit. Receipt `GIFT27-XXXXXX`.
+    - Separate Razorpay orders, records, idempotency and webhook routing. Success only after backend verification. Pending/failed/expired never count as collected.
+    - English receipt email only when an email was given.
+    - Refunds are recorded only: full or partial, reason mandatory, audited. Reported apart from booking gifts; not part of booking `netCollections`.
 
 ## Pending
 Non-blocking default A16 in `docs/17` §12. Also: refund/privacy text; hosting/domain; **replace placeholder email `abc@gmail.com`** in `public/core/camp-info.ts` (venue + public contacts live there) and in admin Event settings (help email used by emails); Razorpay live; `MAIL_PASSWORD` (Gmail App Password).

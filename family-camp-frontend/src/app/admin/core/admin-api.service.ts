@@ -5,6 +5,10 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../core/api/api-response';
 import {
+  GiftOfferingDetail,
+  GiftOfferingFilters,
+  GiftOfferingPage,
+  GiftRefundInput,
   BackupStatus,
   AllocationFilters,
   AllocationQueuePage,
@@ -124,6 +128,22 @@ export class AdminApiService {
       params = params.set('reason', reason);
     }
     return this.unwrap(this.http.get<ApiResponse<ReviewPage>>(`${this.base}/payment-reviews`, { params }));
+  }
+  // ---- V14 standalone gift offerings
+  getGiftOfferings(f: GiftOfferingFilters, page: number, size: number): Observable<GiftOfferingPage> {
+    let params = new HttpParams().set('page', page).set('size', size).set('sort', f.sort).set('direction', f.direction);
+    for (const k of ['q', 'status', 'from', 'to'] as const) {
+      if (f[k]) {
+        params = params.set(k, f[k].trim());
+      }
+    }
+    return this.unwrap(this.http.get<ApiResponse<GiftOfferingPage>>(`${this.base}/gift-offerings`, { params }));
+  }
+  getGiftOffering(id: number): Observable<GiftOfferingDetail> {
+    return this.get<GiftOfferingDetail>(`/gift-offerings/${id}`);
+  }
+  recordGiftRefund(id: number, body: GiftRefundInput): Observable<GiftOfferingDetail> {
+    return this.post<GiftOfferingDetail>(`/gift-offerings/${id}/refunds`, body);
   }
   getReview(id: number): Observable<ReviewDetail> {
     return this.get<ReviewDetail>(`/payment-reviews/${id}`);

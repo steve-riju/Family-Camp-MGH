@@ -43,6 +43,15 @@ public class NotificationService {
         outbox.save(new EmailOutbox(bookingId, template, recipient, dedupeKey, clock.instant()));
     }
 
+    /** V14: receipt email for a verified standalone gift offering; the dedupe key makes webhook redeliveries harmless. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void queueGiftOfferingReceipt(Long giftOfferingId, String recipient, String dedupeKey) {
+        if (recipient == null || recipient.isBlank() || outbox.existsByDedupeKey(dedupeKey)) {
+            return;
+        }
+        outbox.save(EmailOutbox.giftOfferingReceipt(giftOfferingId, recipient, dedupeKey, clock.instant()));
+    }
+
     /**
      * Room details change (D7: an email on each change). The email shows the booking's rooms as they are when it is
      * sent, so a change made while an earlier room email is still unsent is covered by that email.

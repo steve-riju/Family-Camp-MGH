@@ -305,6 +305,31 @@ class SubsidyGiftFlowTest {
         assertThat(money.path("giftOfferings").asLong()).isEqualTo(25050); // cancelled but paid: the gift counts
     }
 
+    @Test
+    void giftReportKeepsBookingGiftsAndStandaloneOfferingsApart() throws Exception {
+        String ref = paidBooking(booking("9876522222", ",\"giftPaise\":10000",
+                participant("Day Giver", 40, "FEMALE", null, null, null)));
+        // A verified standalone offering (V14) and a pending one; neither touches the booking.
+        jdbcTemplate.update("""
+                INSERT INTO gift_offering (receipt_number, access_token, amount_paise, status, provider_order_id,
+                       provider_payment_id, paid_at, idempotency_key, request_hash)
+                VALUES ('GIFT27-AAAAAA', REPEAT('a', 43), 50000, 'PAID', 'order_SA', 'pay_SA', UTC_TIMESTAMP(3), 'k-standalone-1',
+                        REPEAT('0', 64)),
+                       ('GIFT27-BBBBBB', REPEAT('b', 43), 7000, 'PENDING', 'order_SB', NULL, NULL, 'k-standalone-2', REPEAT('0', 64))""");
+        JsonNode report = getData("/api/v1/admin/reports/gifts");
+        assertThat(stat(report, "Collected")).isEqualTo(50000);
+        assertThat(stat(report, "Pending offerings")).isEqualTo(1);
+        assertThat(stat(report, "Booking gift offerings")).isEqualTo(10000);
+        assertThat(stat(report, "All gift offerings, net")).isEqualTo(60000);
+        JsonNode bookingRows = report.path("sections").get(3).path("rows");
+        assertThat(bookingRows.size()).isEqualTo(1);
+        assertThat(bookingRows.get(0).get(0).asString()).isEqualTo(ref);
+        JsonNode money = getData("/api/v1/admin/dashboard/summary").path("money");
+        assertThat(money.path("giftOfferings").asLong()).isEqualTo(10000);
+        assertThat(money.path("standaloneGiftNet").asLong()).isEqualTo(50000);
+        assertThat(money.path("netCollections").asLong()).isEqualTo(30000); // booking payment only (200 + 100 gift)
+    }
+
     // ------------------------------------------------------------------ helpers
 
     static String participant(String name, int age, String gender, String type, String dorm, String nights) {

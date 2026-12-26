@@ -189,6 +189,15 @@ One-night amounts are calculated using one night only. A no-accommodation partic
 
 Families with accommodation may pay the full accommodation amount without the MGH subsidy (default: subsidised; one choice per booking), and any booking may add an optional gift offering towards camp expenses (default ₹0, never refunded). Booking total = registration + accommodation gross − applied subsidy + gift. Both are stored on the booking and every price snapshot, shown to admins, reported (full-payment bookings, subsidy waived, gift offerings) and acknowledged in the confirmation and receipt emails. Details: docs/04 §5 "Voluntary full payment and gift offering".
 
+### 5.7b Standalone gift offering (approved 26 Dec 2026)
+
+Anyone may give a gift offering towards camp expenses from the landing page ("Support Family Camp 2027" → "Make a Gift Offering") without a booking. It is always available, independent of the registration window.
+- Only the amount is required; name, mobile and email are optional (anonymous offerings are allowed).
+- Payment goes through Razorpay as its own order, completely separate from bookings (no booking is created or linked).
+- A receipt (`GIFT27-XXXXXX`) is shown only after the backend has verified the payment, and emailed in English if an email was given.
+- Admins see the offerings in *Standalone gift offerings*, may record full or partial refunds made outside the app (reason mandatory, audited), and report them apart from booking gifts (docs/04 §5, docs/12 §3.10).
+- The booking-level gift of §5.7a is unrelated and unchanged.
+
 ### 5.8 Mobile number; no OTP
 
 - No OTP, SMS verification gateway or participant login will be implemented.

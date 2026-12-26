@@ -74,6 +74,11 @@
         "name": "Bro. Salaman",
         "place": "Tirupur"
       }
+    },
+    "gift": {
+      "title": "Support Family Camp 2027",
+      "text": "Would you like to support the Family Camp expenses? Your generous contribution will help us organise and conduct the camp successfully. Every contribution is valuable and greatly appreciated.",
+      "button": "Make a Gift Offering"
     }
   },
   "status": {
@@ -349,5 +354,75 @@
     "giftTooLarge": "This amount is too large. Please check it.",
     "updating": "Updating the total…",
     "totalNotUpdated": "We could not update the total for your latest choice. Try again before paying."
+  },
+  "giftOffering": {
+    "title": "Make a Gift Offering",
+    "lede": "A voluntary contribution towards Family Camp 2027 expenses. You do not need to register for the camp to give.",
+    "amountLegend": "Your gift offering",
+    "quickLabel": "Suggested amounts",
+    "amountLabel": "Amount",
+    "amountHint": "Any amount from ₹1, up to two decimal places.",
+    "amountError": {
+      "required": "Enter the amount you would like to give.",
+      "invalid": "Enter an amount in rupees, for example 500 or 250.50.",
+      "tooSmall": "The amount must be at least ₹1.",
+      "tooLarge": "This amount is larger than the portal can accept. Please contact the organisers.",
+      "server": "Please check the amount."
+    },
+    "detailsLegend": "Your details (optional)",
+    "detailsHint": "Leave these blank to give anonymously. Anything you enter appears on your receipt.",
+    "name": "Name",
+    "mobile": "Mobile number",
+    "email": "Email address",
+    "emailHint": "We email your receipt only if you give an address.",
+    "summaryLabel": "Gift offering amount",
+    "voluntary": "A voluntary contribution towards Family Camp 2027 expenses. This is not a camp registration.",
+    "give": "Give {{amount}}",
+    "giveNoAmount": "Make a Gift Offering",
+    "secure": "Payments are processed securely by Razorpay. We never see your card or UPI details.",
+    "notCompleted": "The payment was not completed and no money was taken. You can try again.",
+    "loading": "Loading your receipt…",
+    "notFoundTitle": "Receipt not found",
+    "notFound": "This receipt link is not valid. Please use the link from the page shown after paying, or contact the organisers.",
+    "makeAnother": "Make a Gift Offering",
+    "thanksTitle": "Thank You for Your Generous Offering!",
+    "thanksText": "Your generous gift offering towards {{event}} has been received successfully. Thank you for standing with us and supporting the camp expenses. May God bless you abundantly!",
+    "receiptTitle": "Gift Offering Receipt",
+    "amountReceived": "Gift offering amount",
+    "receiptNumber": "Receipt number",
+    "paidAt": "Payment date and time",
+    "paymentStatus": "Payment status",
+    "paymentReference": "Payment reference",
+    "refunded": "Refunded",
+    "status": {
+      "SUCCESSFUL": "Successful"
+    },
+    "verse": "“Each of you should give what you have decided in your heart to give, not reluctantly or under compulsion, for God loves a cheerful giver.”",
+    "verseRef": "2 Corinthians 9:7 (NIV)",
+    "receiptThanks": "Thank you for your generosity. It helps us organise and conduct the camp.",
+    "emailSent": "A copy of this receipt is being emailed to you.",
+    "print": "Print or save receipt",
+    "home": "Back to home",
+    "statusTitle": {
+      "PENDING": "Confirming your payment",
+      "FAILED": "Payment not completed",
+      "NOT_COMPLETED": "Payment not completed",
+      "REFUNDED": "Offering refunded",
+      "PARTIALLY_REFUNDED": "Offering partly refunded",
+      "SUCCESSFUL": "Payment received"
+    },
+    "statusText": {
+      "PENDING": "Razorpay has not confirmed this payment yet. If you paid, it will be confirmed automatically. Please check again in a minute and do not pay again.",
+      "FAILED": "The last payment attempt did not go through and no money was taken. You can try again.",
+      "NOT_COMPLETED": "This payment was not completed. You can still complete it now.",
+      "REFUNDED": "This offering has been refunded. Please contact the organisers if you have any questions.",
+      "PARTIALLY_REFUNDED": "Part of this offering has been refunded.",
+      "SUCCESSFUL": "Your payment was received."
+    },
+    "tryAgain": "Pay {{amount}}",
+    "completePayment": "Complete payment",
+    "stillPending": "Still waiting for confirmation from Razorpay. Please check again shortly.",
+    "stillChecking": "We could not reach our server to confirm the payment. If you paid, your money is safe and the payment will be confirmed automatically. Please check again shortly.",
+    "retry": "Try again"
   }
 }

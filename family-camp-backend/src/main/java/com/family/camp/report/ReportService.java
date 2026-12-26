@@ -87,6 +87,7 @@ public class ReportService {
             case PAYMENTS -> payments(f);
             case SUBSIDIES -> subsidies(f);
             case REFUNDS -> refunds(f);
+            case GIFTS -> gifts(f);
             case AUDIT -> audit(f);
         };
         return new Report(type.code(), type.title(), type.description(),
@@ -562,6 +563,89 @@ public class ReportService {
                 List.of(new Stat("Cancelled bookings", cancelled.rows().size(), "int"),
                         new Stat("Refunds pending", pending, "money"), new Stat("Refunds paid out", done, "money")),
                 cancelled, participants, refunds);
+    }
+
+    /**
+     * V14: standalone gift offerings and booking gifts, kept apart so neither is counted twice. Only verified payments
+     * count as collected; pending, failed and not-completed offerings are counted but never added to money.
+     */
+    private Report gifts(ReportFilters f) {
+        Where gw = new Where();
+        created(gw, "COALESCE(g.paid_at, g.created_at)", f);
+        if (f.q() != null) {
+            gw.and("(g.receipt_number LIKE ? OR g.contributor_name LIKE ? OR g.contributor_email LIKE ? "
+                    + "OR g.provider_payment_id LIKE ?)", like(f.q()), like(f.q()), like(f.q()), like(f.q()));
+        }
+        String status = "(" + com.family.camp.gift.AdminGiftOfferingService.DISPLAY_STATUS + ")";
+        Map<String, Object> t = jdbc.queryForMap("""
+                SELECT COALESCE(SUM(g.status = 'PAID'), 0) AS paid,
+                       COALESCE(SUM(CASE WHEN g.status = 'PAID' THEN g.amount_paise END), 0) AS collected,
+                       COALESCE(SUM(g.status IN ('CREATING','PENDING')), 0) AS pending,
+                       COALESCE(SUM(g.status IN ('FAILED','CREATION_FAILED')), 0) AS failed,
+                       COALESCE(SUM(g.status = 'EXPIRED'), 0) AS expired,
+                       COALESCE(SUM(g.refund_status <> 'NONE'), 0) AS refunded_count,
+                       COALESCE(SUM(g.refunded_paise), 0) AS refunded
+                  FROM gift_offering g""" + gw.sql(), gw.args().toArray());
+        Section standalone = section("Standalone gift offerings", "Offerings made from the website without a booking.",
+                List.of(text("Receipt"), text("Contributor"), code("Status"), money("Amount offered", false),
+                        money("Collected", true), money("Refunded", true), money("Net", true),
+                        masked("Payment reference"), datetime("Paid at"), datetime("Created at")),
+                "SELECT g.receipt_number, COALESCE(g.contributor_name, 'Anonymous'), " + status + ", g.amount_paise, "
+                        + "CASE WHEN g.status = 'PAID' THEN g.amount_paise ELSE 0 END, g.refunded_paise, "
+                        + "CASE WHEN g.status = 'PAID' THEN g.amount_paise - g.refunded_paise ELSE 0 END, "
+                        + "g.provider_payment_id, g.paid_at, g.created_at FROM gift_offering g" + gw.sql()
+                        + " ORDER BY COALESCE(g.paid_at, g.created_at) DESC, g.id DESC",
+                gw.args());
+        Section refundsSection = section("Standalone offering refunds",
+                "Refunds recorded on the offerings above (paid outside the system).",
+                List.of(text("Receipt"), money("Amount", true), code("Method"), text("Reference"), text("Reason"),
+                        text("Recorded by"), datetime("Recorded at")),
+                "SELECT g.receipt_number, r.amount_paise, r.refund_method, r.external_reference, r.reason, u.display_name, "
+                        + "r.created_at FROM gift_offering_refund r JOIN gift_offering g ON g.id = r.gift_offering_id "
+                        + "JOIN admin_user u ON u.id = r.recorded_by" + gw.sql() + " ORDER BY r.id DESC",
+                gw.args());
+
+        Where bw = new Where().and("b.gift_paise > 0")
+                .and("b." + com.family.camp.dashboard.DashboardService.PAID_BOOKING.replace(" AND payment_status", " AND b.payment_status"));
+        created(bw, "COALESCE(b.confirmed_at, b.created_at)", f);
+        if (f.q() != null) {
+            bw.and("b.public_reference LIKE ?", like(f.q()));
+        }
+        Section bookingGifts = section("Gift offerings with bookings",
+                "Gifts added while registering; paid together with the booking and never refunded.",
+                List.of(text("Booking"), code("Booking status"), money("Gift offering", true), datetime("Paid at")),
+                "SELECT b.public_reference, b.booking_status, b.gift_paise, COALESCE(b.confirmed_at, b.created_at) "
+                        + "FROM booking b" + bw.sql() + " ORDER BY COALESCE(b.confirmed_at, b.created_at) DESC",
+                bw.args());
+        long bookingCount = bookingGifts.rows().size();
+        long bookingTotal = bookingGifts.rows().stream().mapToLong(r -> (Long) r.get(2)).sum();
+
+        long collected = num(t.get("collected"));
+        long refunded = num(t.get("refunded"));
+        long net = collected - refunded;
+        List<Column> sumCols = List.of(text("Source"), intCol("Successful"), money("Collected", true),
+                money("Refunded", true), money("Net", true));
+        List<List<Object>> sumRows = List.of(
+                List.of("Standalone gift offerings", num(t.get("paid")), collected, refunded, net),
+                List.of("Gift offerings with bookings", bookingCount, bookingTotal, 0L, bookingTotal));
+        Section summary = new Section("By source", "The two sources are separate records and are never counted twice.",
+                sumCols, sumRows, List.of("All gift offerings", num(t.get("paid")) + bookingCount, collected + bookingTotal,
+                        refunded, net + bookingTotal), false);
+        return body(List.of("Only payments verified with Razorpay count as collected. Pending, failed and not-completed "
+                + "standalone offerings are counted but not added to any amount. Refunds are deducted from net.",
+                "Dates: standalone offerings by verified payment time (else creation time); booking gifts by confirmation "
+                        + "time (IST)."),
+                List.of(new Stat("Successful offerings", num(t.get("paid")), "int"),
+                        new Stat("Collected", collected, "money"),
+                        new Stat("Pending offerings", num(t.get("pending")), "int"),
+                        new Stat("Failed offerings", num(t.get("failed")), "int"),
+                        new Stat("Not completed", num(t.get("expired")), "int"),
+                        new Stat("Refunded offerings", num(t.get("refunded_count")), "int"),
+                        new Stat("Refunded amount", refunded, "money"),
+                        new Stat("Net collected", net, "money"),
+                        new Stat("Booking gift offerings", bookingTotal, "money"),
+                        new Stat("All gift offerings, net", net + bookingTotal, "money")),
+                summary, standalone, refundsSection, bookingGifts);
     }
 
     // ================================================================ admin

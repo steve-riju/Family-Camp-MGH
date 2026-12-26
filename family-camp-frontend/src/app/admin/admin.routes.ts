@@ -72,6 +72,16 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./payments/review-detail.component').then((m) => m.ReviewDetailComponent),
       },
       {
+        path: 'gift-offerings',
+        title: 'Standalone gift offerings',
+        loadComponent: () => import('./gift-offerings/gift-offerings-list.component').then((m) => m.GiftOfferingsListComponent),
+      },
+      {
+        path: 'gift-offerings/:id',
+        title: 'Standalone gift offering',
+        loadComponent: () => import('./gift-offerings/gift-offering-detail.component').then((m) => m.GiftOfferingDetailComponent),
+      },
+      {
         path: 'notifications',
         title: 'Notifications',
         loadComponent: () => import('./notifications/notifications.component').then((m) => m.NotificationsComponent),

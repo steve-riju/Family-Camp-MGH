@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 	@Test
 	void allMigrationsAppliedAndNonePending() {
 		var info = flyway.info();
-		assertThat(info.current().getVersion().getVersion()).isEqualTo("13");
+		assertThat(info.current().getVersion().getVersion()).isEqualTo("14");
 		assertThat(info.pending()).isEmpty();
 		assertThat(info.applied()).extracting(MigrationInfo::getState)
 				.allMatch(state -> state.isApplied() && !state.isFailed());
@@ -52,7 +52,7 @@ class FlywayMigrationTest {
 				SELECT COUNT(*) FROM information_schema.TABLES
 				 WHERE TABLE_SCHEMA = DATABASE() AND BINARY TABLE_NAME <> LOWER(TABLE_NAME)""", Integer.class);
 
-		assertThat(tables).isEqualTo(34);
+		assertThat(tables).isEqualTo(37);
 		assertThat(views).isEqualTo(9);
 		assertThat(mixedCase).as("all identifiers lowercase (A17)").isZero();
 	}

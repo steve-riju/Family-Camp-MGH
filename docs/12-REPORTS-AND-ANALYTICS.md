@@ -68,6 +68,18 @@ V13 (approved 26 Dec 2026) adds:
 
 The dashboard `Money` card shows full-payment bookings, subsidy waived and gift offerings of **paid** bookings (never unpaid checkouts). Gifts are never refunded, so a cancelled paid booking still counts its gift. The booking Excel export adds Registration, Accommodation net, Subsidy choice, Subsidy waived and Gift offering columns.
 
+V14 (approved 26 Dec 2026) adds the **Gift offerings** report (`gifts`, Money group, CSV/Excel). It has an IST date-range filter (payment date, else created date) and a text search.
+- **Statistics, standalone:** successful, pending, failed, not completed and refunded offerings; collected; refunded amount; net collected.
+- **Statistics, bookings:** booking gift offerings (paid bookings, V13).
+- **Statistics, combined:** all gift offerings (net).
+- **Sections:**
+  - By source (standalone vs booking).
+  - Standalone gift offerings (one row each; name only, no contact details in exports).
+  - Standalone offering refunds.
+  - Gift offerings with bookings.
+
+Each offering is counted once. Booking gifts come only from bookings and standalone offerings only from `gift_offering`, and pending, failed and expired offerings are never counted as collected. The dashboard shows standalone offerings apart from booking net collections.
+
 ### 3.11 Cancellation and refund report
 Cancelled bookings/participants, reason, amount affected, refund eligibility decision (if policy exists), manually recorded refund amount/date/status/reference and admin actor.
 

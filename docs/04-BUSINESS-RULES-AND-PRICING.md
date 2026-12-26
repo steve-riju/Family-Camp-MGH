@@ -84,6 +84,15 @@ Example (configured prices): adult bed 2 nights + child mat 1 night.
 - Full amount: ₹300 + ₹700 = **₹1,000** (₹400 subsidy waived).
 - Full amount with a ₹250.50 gift: **₹1,250.50**.
 
+### Standalone gift offering (approved 26 Dec 2026, V14)
+
+- **Independent of bookings.** No booking, participant, price snapshot or inventory is involved, and it never changes booking totals, collections or refund caps. Always available (not tied to the registration window).
+- **Amount.** Required, whole paise, at least ₹1 (Razorpay minimum). Negative, zero, malformed, over-precise or above `app.gift-offering.max-paise` (default ₹1 crore, a technical guard, not a business limit) → `400 VALIDATION_ERROR`. The backend validates everything; the amount is the one the visitor chose, and the Razorpay order equals it.
+- **Details.** Name (≤100), mobile (Indian mobile rules, decision 28) and email (≤254, validated only when given) are optional; blank = not given.
+- **Success** only after the backend verifies the payment (checkout signature plus Razorpay fetch, or a signed webhook). Pending, failed and not completed offerings are never counted as collected.
+- **Refunds** are recorded only (paid outside the app): one or more, each ≤ the remaining amount, with method, optional reference and a mandatory reason; audited. Status becomes *Partially refunded* or *Refunded*, and reports deduct them.
+- Receipt numbers `GIFT27-XXXXXX` (prefix `app.gift-offering.receipt-prefix`).
+
 ## 6. Verified examples
 
 | Participant | Accommodation | Nights | Registration | Gross stay | Subsidy | Net stay | Total payable |

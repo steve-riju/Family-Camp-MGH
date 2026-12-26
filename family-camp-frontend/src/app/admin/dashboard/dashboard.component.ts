@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 
 import { ApiError } from '../../core/api/api-response';
 import { AdminApiService } from '../core/admin-api.service';
@@ -55,7 +56,7 @@ const NOTIFICATION_LABEL: Record<string, string> = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, PaisePipe, IstPipe,
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, PaisePipe, IstPipe,
     SkeletonComponent, StatePanelComponent],
   template: `
     <div class="page-header">
@@ -199,8 +200,13 @@ const NOTIFICATION_LABEL: Record<string, string> = {
           <dl data-testid="support">
             <dt>Paying full accommodation</dt><dd>{{ d.money.fullPaymentBookings }} {{ d.money.fullPaymentBookings === 1 ? 'booking' : 'bookings' }}</dd>
             <dt>Subsidy waived</dt><dd>{{ d.money.subsidyWaived | paise }}</dd>
-            <dt>Gift offerings (paid)</dt><dd>{{ d.money.giftOfferings | paise }}</dd>
+            <dt>Gift offerings with bookings (paid)</dt><dd>{{ d.money.giftOfferings | paise }}</dd>
           </dl>
+          <dl data-testid="standalone-gifts">
+            <dt><a routerLink="/admin/gift-offerings">Standalone gift offerings</a></dt>
+            <dd>{{ d.money.standaloneGiftCount }} successful, {{ d.money.standaloneGiftNet | paise }} net</dd>
+          </dl>
+          <p class="dash-sub">Standalone gift offerings have no booking and are not part of net collected above.</p>
         </div>
         <p class="dash-sub">
           Payment attempts: {{ d.payments.capturedCount }} received, {{ d.payments.failedCount }} failed,

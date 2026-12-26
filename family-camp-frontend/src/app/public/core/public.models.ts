@@ -169,3 +169,48 @@ export interface LookupBooking {
   paymentStatus: PaymentStatus;
   participants: { name: string; church: string; place: string; accommodation: LookupNight[] }[];
 }
+
+// ------------------------------------------------------------------ V14 standalone gift offerings (no booking)
+
+export interface GiftOfferingRequest {
+  amountPaise: number;
+  contributorName?: string | null;
+  contributorMobile?: string | null;
+  contributorEmail?: string | null;
+}
+
+/** SUCCESSFUL only after the backend verified the payment with Razorpay. */
+export type GiftOfferingStatus = 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'NOT_COMPLETED' | 'REFUNDED' | 'PARTIALLY_REFUNDED';
+
+export interface GiftOfferingReceipt {
+  eventName: string;
+  receiptNumber: string;
+  contributorName: string | null;
+  contributorMobile: string | null;
+  contributorEmail: string | null;
+  amountPaise: number;
+  currency: string;
+  paidAt: string;
+  paymentReference: string;
+  refundedPaise: number;
+}
+
+export interface GiftOffering {
+  receiptNumber: string;
+  accessToken: string;
+  status: GiftOfferingStatus;
+  amountPaise: number;
+  currency: string;
+  /** Present only while the offering can still be paid. */
+  razorpay: { keyId: string; orderId: string } | null;
+  /** Present only after verified success (from persisted data). */
+  receipt: GiftOfferingReceipt | null;
+}
+
+export interface GiftOfferingVerifyRequest {
+  receiptNumber: string;
+  accessToken: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}

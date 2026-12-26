@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.family.camp.audit.ClientIp;
 import com.family.camp.audit.SecurityEvent;
 import com.family.camp.audit.SecurityEventService;
+import com.family.camp.gift.GiftPaymentService;
 import com.family.camp.payment.PaymentTransaction.VerifiedVia;
 import com.family.camp.payment.PaymentWebhookEvent.ProcessingStatus;
 
@@ -41,10 +42,12 @@ public class RazorpayWebhookService {
     private final ObjectMapper json;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final GiftPaymentService giftPayments;
 
     public RazorpayWebhookService(RazorpaySignatures signatures, PaymentWebhookEventRepository events,
             PaymentApplicationService application, SecurityEventService securityEvents, ObjectMapper json, Clock clock,
-            PlatformTransactionManager txManager) {
+            PlatformTransactionManager txManager, GiftPaymentService giftPayments) {
+        this.giftPayments = giftPayments;
         this.signatures = signatures;
         this.events = events;
         this.application = application;
@@ -94,10 +97,16 @@ public class RazorpayWebhookService {
             if (paymentId == null || payment.isMissingNode()) {
                 result = ProcessingStatus.IGNORED;
             } else {
-                PaymentApplicationService.Outcome outcome = application.apply(PaymentApplicationService.evidenceOf(
-                        RazorpayHttpGateway.toPayment(payment), VerifiedVia.WEBHOOK, true));
-                result = outcome.matched() || outcome.transactionStatus() != null ? ProcessingStatus.PROCESSED
-                        : ProcessingStatus.IGNORED;
+                PaymentApplicationService.Evidence evidence = PaymentApplicationService.evidenceOf(
+                        RazorpayHttpGateway.toPayment(payment), VerifiedVia.WEBHOOK, true);
+                if (giftPayments.ownsOrder(evidence.providerOrderId())) {
+                    // V14 standalone gift offering: its own records, never a booking.
+                    result = giftPayments.apply(evidence).isPresent() ? ProcessingStatus.PROCESSED : ProcessingStatus.IGNORED;
+                } else {
+                    PaymentApplicationService.Outcome outcome = application.apply(evidence);
+                    result = outcome.matched() || outcome.transactionStatus() != null ? ProcessingStatus.PROCESSED
+                            : ProcessingStatus.IGNORED;
+                }
             }
         } catch (RuntimeException e) {
             result = ProcessingStatus.FAILED;

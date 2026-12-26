@@ -16,6 +16,16 @@ export const PAYMENT_STATUS_LABEL: Record<string, string> = {
   REFUNDED: 'Refunded',
 };
 
+/** V14 standalone gift offering status (display). */
+export const GIFT_STATUS_LABEL: Record<string, string> = {
+  SUCCESSFUL: 'Successful',
+  PENDING: 'Pending',
+  FAILED: 'Failed',
+  NOT_COMPLETED: 'Not completed',
+  REFUNDED: 'Refunded',
+  PARTIALLY_REFUNDED: 'Partly refunded',
+};
+
 /** "PAYMENT_AFTER_REGISTRATION_CLOSE" → "Payment after registration close". */
 export function humanize(code: string | null | undefined): string {
   if (!code) {

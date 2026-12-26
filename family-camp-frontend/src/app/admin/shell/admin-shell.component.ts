@@ -118,6 +118,7 @@ export class AdminShellComponent {
     { path: '/admin/allocation', icon: 'bed', label: 'Room allocation' },
     { path: '/admin/reports', icon: 'summarize', label: 'Reports' },
     { path: '/admin/payment-reviews', icon: 'rule', label: 'Payment reviews' },
+    { path: '/admin/gift-offerings', icon: 'volunteer_activism', label: 'Standalone gift offerings' },
     { path: '/admin/notifications', icon: 'notifications', label: 'Notifications' },
     { path: '/admin/settings/event', icon: 'event', label: 'Event settings' },
     { path: '/admin/settings/registration', icon: 'how_to_reg', label: 'Registration' },

@@ -64,6 +64,16 @@ import { SkeletonComponent } from '../../core/ui/skeleton.component';
         </ul>
       </section>
 
+      <section class="block gift-cta" aria-labelledby="gift-title" data-testid="gift-cta">
+        <div class="gift-cta__text">
+          <h2 class="block__title" id="gift-title">{{ 'home.gift.title' | translate }}</h2>
+          <p>{{ 'home.gift.text' | translate }}</p>
+        </div>
+        <a routerLink="/gift-offering" class="btn btn--turmeric gift-cta__btn">
+          <mat-icon aria-hidden="true">volunteer_activism</mat-icon>{{ 'home.gift.button' | translate }}
+        </a>
+      </section>
+
       @if (!camp() && !error()) {
         <div class="block"><app-skeleton kind="cards" [rows]="3" [label]="'state.loadingCamp' | translate" /></div>
       }

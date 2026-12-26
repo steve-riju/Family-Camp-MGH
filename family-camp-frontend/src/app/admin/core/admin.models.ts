@@ -225,6 +225,9 @@ export interface DashboardSummary {
     fullPaymentBookings: number;
     subsidyWaived: number;
     giftOfferings: number;
+    /** V14 standalone gift offerings (no booking): verified count and amount net of refunds; not in netCollections. */
+    standaloneGiftCount: number;
+    standaloneGiftNet: number;
   };
   payments: { capturedCount: number; failedCount: number; inProgressCount: number };
   exceptions: {
@@ -819,4 +822,78 @@ export interface BackupStatus {
   sizeBytes: number | null;
   rows: number | null;
   fileName: string;
+}
+
+// ------------------------------------------------------------------ V14 standalone gift offerings (no booking)
+
+/** SUCCESSFUL = verified captured payment; PENDING / FAILED / NOT_COMPLETED never count as collected. */
+export type GiftOfferingStatus = 'SUCCESSFUL' | 'PENDING' | 'FAILED' | 'NOT_COMPLETED' | 'REFUNDED' | 'PARTIALLY_REFUNDED';
+
+export interface GiftOfferingRow {
+  id: number;
+  receiptNumber: string;
+  contributorName: string | null;
+  contributorEmail: string | null;
+  contributorMobile: string | null;
+  amountPaise: number;
+  refundedPaise: number;
+  status: GiftOfferingStatus;
+  paymentReference: string | null;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export interface GiftOfferingPage {
+  items: GiftOfferingRow[];
+  page: number;
+  size: number;
+  total: number;
+  summary: { successfulCount: number; collectedPaise: number; refundedPaise: number; netPaise: number };
+}
+
+export interface GiftOfferingFilters {
+  q: string;
+  status: string;
+  from: string;
+  to: string;
+  sort: string;
+  direction: 'asc' | 'desc';
+}
+
+export interface GiftOfferingDetail {
+  id: number;
+  receiptNumber: string;
+  contributorName: string | null;
+  contributorEmail: string | null;
+  contributorMobile: string | null;
+  amountPaise: number;
+  currency: string;
+  status: GiftOfferingStatus;
+  paymentStatus: string;
+  refundStatus: string;
+  refundedPaise: number;
+  refundablePaise: number;
+  providerOrderId: string | null;
+  providerPaymentId: string | null;
+  paymentMethod: string | null;
+  verifiedVia: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  payments: {
+    providerPaymentId: string; status: string; amountPaise: number; currency: string; method: string | null;
+    firstVerifiedVia: string; signatureVerified: boolean; applicationResult: string | null; errorCode: string | null;
+    errorDescription: string | null; capturedAt: string | null; failedAt: string | null; createdAt: string;
+  }[];
+  refunds: { id: number; amountPaise: number; method: string; externalReference: string | null; reason: string; recordedBy: string; recordedAt: string }[];
+  emails: { status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null }[];
+}
+
+export interface GiftRefundInput {
+  version: number;
+  amountPaise: number;
+  method: string;
+  externalReference: string | null;
+  reason: string;
 }

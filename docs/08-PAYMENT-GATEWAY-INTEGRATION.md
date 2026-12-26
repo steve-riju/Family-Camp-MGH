@@ -45,6 +45,30 @@ Razorpay is the selected payment gateway for full online payment. The backend cr
 - V13: that payable already includes the voluntary gift offering and the full accommodation amount when the subsidy is waived. It is still one order. The gift is validated server-side, and a capture of any other amount goes to payment review as before. The gift is never refunded, and refund caps on cancellation exclude it.
 - Do not put sensitive participant data in provider receipt/notes fields; use opaque references.
 
+### 4a. Standalone gift offering orders (V14, approved 26 Dec 2026)
+
+This is a separate flow on the same `RazorpayGateway` and signature code. It has no booking and no booking endpoint.
+- **Create.** `POST /public/gift-offerings` with an `Idempotency-Key`. The offering is persisted as `CREATING`, then the Razorpay order is created outside the database transaction. Its notes carry only `giftOfferingReceipt` and `type=standalone_gift_offering`, never contact details. The offering then becomes `PENDING`.
+  - Provider failure → `CREATION_FAILED` + `502 PAYMENT_PROVIDER_UNAVAILABLE`; a retry with the same key creates the order again.
+  - Same key + same body → the same offering. Same key + different body → `409`.
+- **Verify.** `POST /public/gift-offerings/verify` succeeds only if:
+  - the order id belongs to this offering;
+  - the checkout HMAC signature is valid;
+  - the payment fetched from Razorpay belongs to the same order.
+
+  The browser callback alone never marks success.
+- **Webhooks.** These use the same endpoint, signature check and `payment_webhook_event` dedupe. `RazorpayWebhookService` routes an event whose order belongs to a gift offering to `GiftPaymentService`, so gift orders never raise "unmatched payment" notifications.
+- **Exactly once.** `gift_offering` is locked, then `gift_offering_payment` (one row per Razorpay payment id). Payment statuses only move forward, and a payment is applied once (`applied_at`), so a duplicate verify or webhook changes nothing.
+  - A second captured payment on a paid offering is recorded as `DUPLICATE_PAYMENT`.
+  - A capture of a different amount is recorded as `AMOUNT_MISMATCH`.
+  - Both raise an admin notification (manual refund decision). Neither one changes the offering.
+- **Failure, cancel and timeout.**
+  - A failed payment marks the offering `FAILED`. The visitor may retry on the same order, and a later capture still makes it `PAID`.
+  - A cancelled checkout leaves it `PENDING`.
+  - A job (every 5 min) checks open offerings older than 15 min with Razorpay. Unpaid offerings become `EXPIRED` after `app.gift-offering.expire-after` (48 h). A capture that arrives later is still applied, so money is never discarded.
+  - The public status endpoint can ask for the same check (`refresh=true`).
+- **Counting.** Only `PAID` offerings count as collected; refunds are deducted.
+
 ## 5. Checkout verification
 
 The verification endpoint must:

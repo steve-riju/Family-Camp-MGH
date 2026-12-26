@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AdminApiService } from '../core/admin-api.service';
@@ -20,7 +21,8 @@ function summary(overrides: Partial<DashboardSummary['exceptions']> = {}): Dashb
     ],
     money: { registrationFees: 50000, accommodationGross: 60000, accommodationSubsidy: 30000, payable: 80000,
       verifiedCollections: 80000, manualCollections: 0, refundsProcessed: 0, refundsPending: 0, netCollections: 80000,
-      fullPaymentBookings: 1, subsidyWaived: 15000, giftOfferings: 25050 },
+      fullPaymentBookings: 1, subsidyWaived: 15000, giftOfferings: 25050,
+      standaloneGiftCount: 2, standaloneGiftNet: 70000 },
     payments: { capturedCount: 2, failedCount: 1, inProgressCount: 0 },
     exceptions: { openPaymentReviews: 0, openNotifications: 0, criticalNotifications: 0, staleUnpaidCheckouts: 0,
       webhookFailures: 0, emailFailures: 0, emailsQueued: 2, inventoryDiscrepancies: 0, integrityIssues: 0,
@@ -44,8 +46,17 @@ describe('DashboardComponent', () => {
     api = jasmine.createSpyObj<AdminApiService>('AdminApiService', ['getDashboardSummary']);
     TestBed.configureTestingModule({
       imports: [DashboardComponent],
-      providers: [provideNoopAnimations(), { provide: AdminApiService, useValue: api }],
+      providers: [provideNoopAnimations(), provideRouter([]), { provide: AdminApiService, useValue: api }],
     });
+  });
+
+  it('shows standalone gift offerings apart from booking money (V14)', () => {
+    const el = render(summary());
+    const standalone = el.querySelector('[data-testid="standalone-gifts"]')!;
+    expect(standalone.textContent).toContain('2 successful');
+    expect(standalone.textContent).toContain('700.00');
+    expect(standalone.querySelector('a')!.getAttribute('href')).toBe('/admin/gift-offerings');
+    expect(el.querySelector('[data-testid="support"]')!.textContent).toContain('Gift offerings with bookings');
   });
 
   it('formats camp dates without a time-zone shift', () => {

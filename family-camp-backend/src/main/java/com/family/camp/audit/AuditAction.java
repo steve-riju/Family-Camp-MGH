@@ -36,6 +36,7 @@ public final class AuditAction {
     public static final String PARTICIPANTS_CANCELLED = "PARTICIPANTS_CANCELLED";
     public static final String DIFFERENCE_WAIVED = "DIFFERENCE_WAIVED";
     public static final String DUPLICATE_DISMISSED = "DUPLICATE_DISMISSED";
+    public static final String GIFT_OFFERING_REFUND_RECORDED = "GIFT_OFFERING_REFUND_RECORDED";
 
     private AuditAction() {
     }
