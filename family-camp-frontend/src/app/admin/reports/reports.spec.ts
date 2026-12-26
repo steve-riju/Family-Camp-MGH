@@ -79,6 +79,22 @@ describe('ReportsComponent', () => {
     expect(el.querySelectorAll('.rp-table tbody tr').length).toBe(PREVIEW_ROWS + 5);
   });
 
+  it('shows the "Total" label under a date column instead of an invalid date', () => {
+    const { f, api, el } = setup();
+    api.runReport.and.returnValue(of({ ...REPORT, sections: [{
+      title: 'By registration date (IST)', note: null, truncated: false,
+      columns: [{ key: 'date', label: 'Date', type: 'date', total: false }, { key: 'bookings', label: 'Bookings', type: 'int', total: true }],
+      rows: [['2026-12-26', 3]], totals: ['Total', 3],
+    }] }));
+    f.componentRef.setInput('code', 'summary');
+    f.detectChanges();
+    const foot = el.querySelector('.rp-table tfoot')!.textContent!;
+    expect(foot).toContain('Total');
+    expect(foot).not.toContain('NaN');
+    expect(foot).not.toContain('undefined');
+    expect(el.querySelector('.rp-table tbody')!.textContent).toContain('26 Dec 2026');
+  });
+
   it('downloads the export with the current filters', () => {
     const { f, api } = setup('summary');
     api.exportReport.and.returnValue(of(new HttpResponse<Blob>({

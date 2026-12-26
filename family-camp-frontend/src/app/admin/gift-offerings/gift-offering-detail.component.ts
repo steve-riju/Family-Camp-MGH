@@ -103,7 +103,7 @@ export class GiftRefundDialogComponent {
   imports: [RouterLink, MatButtonModule, MatIconModule, IstPipe, PaisePipe, SkeletonComponent, StatePanelComponent,
     BusyLabelComponent],
   template: `
-    <p><a routerLink="/admin/gift-offerings" class="back-link"><span aria-hidden="true">←</span> Standalone gift offerings</a></p>
+    <a mat-button routerLink="/admin/gift-offerings" class="bd-back"><mat-icon>arrow_back</mat-icon> Standalone gift offerings</a>
     @if (loadError(); as le) {
       <app-state-panel [kind]="le.kind" [heading]="le.heading" [message]="le.message" [retryable]="le.retryable"
         [retrying]="loading()" (retry)="load()" />

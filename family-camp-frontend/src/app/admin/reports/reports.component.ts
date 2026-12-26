@@ -376,8 +376,11 @@ export class ReportsComponent implements OnInit {
     return formatIst(iso);
   }
 
-  /** "2027-01-15" → "15 Jan 2027" without the browser zone. */
+  /** "2027-01-15" → "15 Jan 2027" without the browser zone. Anything else (e.g. the "Total" label) is shown as is. */
   dayLabel(iso: string): string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      return iso;
+    }
     const [y, m, d] = iso.split('-').map(Number);
     return `${d} ${MONTHS[m - 1]} ${y}`;
   }

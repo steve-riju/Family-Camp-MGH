@@ -107,8 +107,8 @@ type SortKey = 'date' | 'receipt' | 'name' | 'amount' | 'status';
             message="Offerings made from the website's “Make a Gift Offering” page will appear here." />
         }
       } @else {
-        <div class="bk-table-wrap">
-          <table class="bk-table">
+        <div class="bk-table-wrap go-table-wrap" tabindex="0" role="region" aria-label="Gift offerings table (scrolls sideways)">
+          <table class="bk-table go-table">
             <thead>
               <tr>
                 <th scope="col">Receipt</th><th scope="col">Contributor</th><th scope="col">Email</th>

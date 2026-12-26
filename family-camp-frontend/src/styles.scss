@@ -623,6 +623,16 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .go-summary dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (min-width: 720px) { .go-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .go-sub { margin: 16px 0 8px; font-size: 1rem; }
+/* 8 columns do not fit the 1100px page: scroll sideways inside the card on desktop (phones use the card layout). */
+.go-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
+.go-table-wrap:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+@media (min-width: 760px) {
+  .go-table { min-width: 980px; }
+  .go-table th, .go-table td { white-space: nowrap; }
+  .go-table th:first-child, .go-table td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--line); }
+  .go-table thead th:first-child { background: #f7faf8; }
+  .go-table tbody tr:hover td:first-child { background: #f4f8f5; }
+}
 .rv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 .rv-filters mat-form-field { min-width: 220px; }
 .rv-needs { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }

@@ -208,20 +208,33 @@ public class ReportExportService {
             }
             Cell cell;
             switch (cols.get(c).type()) {
-                case "money" -> cell = money(row, c, st, (Long) v);
+                case "money" -> cell = v instanceof Long m ? money(row, c, st, m) : text(row, c, v.toString());
                 case "int" -> {
-                    cell = row.createCell(c);
-                    cell.setCellValue((Long) v);
+                    if (v instanceof Long i) {
+                        cell = row.createCell(c);
+                        cell.setCellValue(i);
+                    } else {
+                        cell = text(row, c, v.toString());
+                    }
                 }
+                // A totals row puts the label "Total" in the first column, which may be a date column: write it as text.
                 case "date" -> {
-                    cell = row.createCell(c);
-                    cell.setCellValue((LocalDate) v);
-                    cell.setCellStyle(st.date);
+                    if (v instanceof LocalDate d) {
+                        cell = row.createCell(c);
+                        cell.setCellValue(d);
+                        cell.setCellStyle(st.date);
+                    } else {
+                        cell = text(row, c, v.toString());
+                    }
                 }
                 case "datetime" -> {
-                    cell = row.createCell(c);
-                    cell.setCellValue(((OffsetDateTime) v).toLocalDateTime());
-                    cell.setCellStyle(st.dateTime);
+                    if (v instanceof OffsetDateTime t) {
+                        cell = row.createCell(c);
+                        cell.setCellValue(t.toLocalDateTime());
+                        cell.setCellStyle(st.dateTime);
+                    } else {
+                        cell = text(row, c, v.toString());
+                    }
                 }
                 default -> cell = text(row, c, v.toString());
             }

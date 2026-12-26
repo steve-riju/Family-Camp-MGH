@@ -297,6 +297,35 @@ class ReportFlowTest {
         assertThat(column(section(audit, 0), 4)).containsExactly("churches", "registrations");
     }
 
+    /** Every report exports in both formats; a "Total" label in a date column is written as text (no 500). */
+    @Test
+    void everyReportExportsIncludingTotalsUnderDateColumns() throws Exception {
+        booking("9876543214", true,
+                person("Ravi", 40, "MALE", "MGH", "Madurai", "[\"2027-01-15\",\"2027-01-16\"]",
+                        "MAT", "MALE", "[\"2027-01-15\",\"2027-01-16\"]"));
+        JsonNode catalog = json.readTree(mvc.perform(get(R).with(as(admin))).andReturn().getResponse().getContentAsString()).path("data");
+        for (JsonNode r : catalog.path("reports")) {
+            String code = r.path("code").asText();
+            for (String format : List.of("xlsx", "csv")) {
+                mvc.perform(get(R + "/export?report=" + code + "&format=" + format).with(as(admin)))
+                        .andExpect(status().isOk());
+            }
+        }
+        byte[] xlsx = mvc.perform(get(R + "/export?report=summary&format=xlsx").with(as(admin)))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            boolean found = false;
+            for (int i = 0; i < wb.getNumberOfSheets(); i++) {
+                for (org.apache.poi.ss.usermodel.Row row : wb.getSheetAt(i)) {
+                    org.apache.poi.ss.usermodel.Cell c = row.getCell(0);
+                    found |= c != null && c.getCellType() == org.apache.poi.ss.usermodel.CellType.STRING
+                            && "Total".equals(c.getStringCellValue());
+                }
+            }
+            assertThat(found).as("Total row label written as text").isTrue();
+        }
+    }
+
     @Test
     void badFiltersAndUnknownReportsAreRejectedAndAdminsOnly() throws Exception {
         mvc.perform(get(R + "/summary?status=PENDING_PAYMENT").with(as(admin))).andExpect(status().isBadRequest())
