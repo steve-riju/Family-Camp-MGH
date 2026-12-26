@@ -1,0 +1,14 @@
+# Cloudflare Pages: app routes served by the Angular shell with HTTP 200 (QA D-13). The target is "/", not
+# /index.html: Pages strips "index.html" from URLs, so that rewrite would loop and be ignored.
+# Any other path gets 404.html (a copy of index.html, written by scripts/spa-404.mjs) with HTTP 404.
+# Keep in step with src/app/public/public.routes.ts (checked by src/app/spa-routes.spec.ts).
+# /api/* is handled by the Pages Function in functions/api and never reaches these rules.
+/register                  /  200
+/booking/review            /  200
+/booking/lookup            /  200
+/privacy                   /  200
+/refund-policy             /  200
+/admin                     /  200
+/booking/payment/*         /  200
+/booking/confirmation/*    /  200
+/admin/*                   /  200

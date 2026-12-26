@@ -53,6 +53,22 @@ import { Quote } from '../core/public.models';
     }
 
     @if (quote(); as q) {
+      @if (request(); as r) {
+        <mat-card class="section-card">
+          <mat-card-header><mat-card-title>{{ 'register.contactStep' | translate }}</mat-card-title></mat-card-header>
+          <mat-card-content>
+            <dl class="pub-contact">
+              <div><dt>{{ 'register.primaryMobile' | translate }}</dt><dd>{{ r.primaryMobile }}</dd></div>
+              <div><dt>{{ 'review.email' | translate }}</dt><dd>{{ r.email || ('review.notGiven' | translate) }}</dd></div>
+              @if (r.additionalMobile) {
+                <div><dt>{{ 'register.additionalMobile' | translate }}</dt><dd>{{ r.additionalMobile }}</dd></div>
+              }
+            </dl>
+            <p class="muted">{{ 'review.contactNote' | translate }}</p>
+            <a mat-stroked-button routerLink="/register">{{ 'review.edit' | translate }}</a>
+          </mat-card-content>
+        </mat-card>
+      }
       @for (pq of q.participants; track pq.participantIndex) {
         @if (request()!.participants[pq.participantIndex]; as p) {
           <mat-card class="section-card">
@@ -77,7 +93,9 @@ import { Quote } from '../core/public.models';
                 <div><dt>{{ 'price.registration' | translate }}</dt><dd>{{ pq.registrationFee | inr }}</dd></div>
                 @if (pq.accommodationType) {
                   <div><dt>{{ 'price.accommodationGross' | translate }}</dt><dd>{{ pq.accommodationGross | inr }}</dd></div>
-                  <div><dt>{{ 'price.subsidy' | translate }}</dt><dd>−{{ pq.accommodationSubsidy | inr }}</dd></div>
+                  @if (pq.accommodationSubsidy > 0) {
+                    <div><dt>{{ 'price.subsidy' | translate }}</dt><dd>−{{ pq.accommodationSubsidy | inr }}</dd></div>
+                  }
                   <div><dt>{{ 'price.accommodationNet' | translate }}</dt><dd>{{ pq.accommodationNet | inr }}</dd></div>
                 }
                 <div class="pub-price__total"><dt>{{ 'price.participantTotal' | translate }}</dt><dd>{{ pq.participantPayable | inr }}</dd></div>
@@ -109,7 +127,9 @@ import { Quote } from '../core/public.models';
           }
           <dl class="pub-price">
             <div><dt>{{ 'price.grossTotal' | translate }}</dt><dd>{{ q.grossTotal | inr }}</dd></div>
-            <div><dt>{{ 'price.subsidyTotal' | translate }}</dt><dd>−{{ q.subsidyTotal | inr }}</dd></div>
+            @if (q.subsidyTotal > 0) {
+              <div><dt>{{ 'price.subsidyTotal' | translate }}</dt><dd>−{{ q.subsidyTotal | inr }}</dd></div>
+            }
             <div class="pub-price__total"><dt>{{ 'price.payable' | translate }}</dt><dd>{{ q.payableTotal | inr }}</dd></div>
           </dl>
         </mat-card-content>

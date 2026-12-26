@@ -129,17 +129,17 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 }
 .site-header__nav { display: flex; align-items: center; gap: 6px; }
 .site-header__link {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border-radius: 20px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 22px;
   color: #fff; text-decoration: none; font-weight: 500;
   &:hover, &.is-active { background: rgb(255 255 255 / 12%); }
 }
 .lang-toggle {
-  min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1.5px solid rgb(255 255 255 / 70%);
+  min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid rgb(255 255 255 / 70%);
   background: transparent; color: #fff; font: 600 0.95rem var(--font-body); cursor: pointer;
   &:hover { background: rgb(255 255 255 / 12%); }
 }
 @media (max-width: 479px) { .hide-narrow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-.site-main .mat-mdc-form-field { margin-bottom: 12px; }
+.site-main .mat-mdc-form-field { margin-bottom: 16px; }
 
 .site-main { min-height: 60vh; }
 .page { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
@@ -269,7 +269,10 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .notice--timer { border-left-color: var(--turmeric); background: #fbf0d6; font-weight: 500; }
 .form-error { margin: 6px 0; color: var(--kumkum); font-weight: 500; }
 .muted { color: var(--ink-soft); }
-.form-grid { display: grid; gap: 4px 16px; }
+/* align-items: start (QA D-09): Material's field box is flex: auto, so a stretched grid cell made a field taller
+   whenever its neighbour showed a two-line hint or error. A message between fields spans the whole row. */
+.form-grid { display: grid; gap: 4px 16px; align-items: start; }
+.form-grid > .form-error { grid-column: 1 / -1; margin-top: -8px; }
 @media (min-width: 600px) { .form-grid { grid-template-columns: 1fr 1fr; } }
 .full-width { width: 100%; }
 .action-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 16px; }
@@ -336,7 +339,7 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 .site-footer__bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / 15%); }
 .site-footer__bottom p { margin: 0; font-size: 0.92rem; }
 .footer-admin {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 20px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 22px;
   border: 1.5px solid rgb(255 255 255 / 55%); color: #fff; text-decoration: none; font-weight: 500; font-size: 0.92rem;
   mat-icon { font-size: 18px; width: 18px; height: 18px; }
   &:hover { background: rgb(255 255 255 / 10%); }
@@ -851,3 +854,50 @@ mat-card-actions.action-row { padding: 8px 16px 16px; }
 @media (min-width: 600px) { .work-status { top: 64px; } }
 .dash-spin { animation: fc-spin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .dash-spin { animation: none; } }
+
+
+/* ================================================================ QA fixes (26 Dec 2026 report) */
+
+/* D-07: Material sets outline: none on its buttons, which hid the global focus ring. */
+.mat-mdc-button-base:focus-visible { outline: 3px solid var(--leaf-deep); outline-offset: 2px; }
+.site-header .mat-mdc-button-base:focus-visible, .hero .mat-mdc-button-base:focus-visible { outline-color: var(--turmeric); }
+
+/* D-08: 44px touch targets on the public site (buttons, and the clickable label of each radio and checkbox). */
+.site-main {
+  --mdc-filled-button-container-height: 44px;
+  --mdc-outlined-button-container-height: 44px;
+  --mdc-text-button-container-height: 44px;
+  --mdc-protected-button-container-height: 44px;
+}
+.site-main .mat-mdc-radio-button .mdc-form-field > label,
+.site-main .mat-mdc-checkbox .mdc-form-field > label { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* D-04: required marker for radio and checkbox groups, matching Material's asterisk on text fields. */
+.req-mark { margin-left: 2px; }
+
+/* D-12: links inside page text use the site link colour, never the browser default blue. */
+:where(.site-main) a:not([class]) { color: var(--leaf-deep); font-weight: 500; text-underline-offset: 3px; }
+
+/* D-14: contact details on the review page. */
+.pub-contact { margin: 0 0 8px; }
+.pub-contact > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 4px 0; }
+.pub-contact dt { color: var(--ink-soft); }
+.pub-contact dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+/* D-15: the hero renders before the camp API answers; this keeps the dates line's space so nothing jumps. */
+.hero__dates--wait { width: 11ch; height: 1.6em; border-radius: 6px; background: rgb(255 255 255 / 12%); }
+
+/* Camp speakers: the diamond monogram echoes the header mark and the kolam (initials, no photographs). */
+.speakers { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 560px) { .speakers { grid-template-columns: 1fr 1fr; } }
+.speaker { display: flex; align-items: center; gap: 22px; padding: 18px 20px 18px 24px; border-radius: 14px; background: var(--leaf-tint); }
+.speaker__mark {
+  flex: none; display: grid; place-items: center; width: 50px; height: 50px; margin: 8px 4px;
+  transform: rotate(45deg); border-radius: 12px; background: var(--leaf);
+  box-shadow: inset 0 0 0 3px var(--leaf), inset 0 0 0 5px var(--turmeric);
+}
+.speaker__mark > span { transform: rotate(-45deg); color: #fff; font: 700 1.15rem / 1 var(--font-display); letter-spacing: 0.02em; }
+.speaker__text { display: flex; flex-direction: column; min-width: 0; }
+.speaker__name { font: 600 1.2rem / 1.25 var(--font-display); color: var(--leaf-deep); overflow-wrap: anywhere; }
+.speaker__place { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--ink-soft); }
+.speaker__place mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--kumkum); }

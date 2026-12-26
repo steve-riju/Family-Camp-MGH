@@ -88,4 +88,40 @@ describe('RegisterComponent', () => {
     c.addParticipant();
     expect(c.participants.at(2).value.place).toBe('Madurai');
   });
+
+  it('asks inline (no browser dialog) before replacing a different church or place', () => {
+    const confirmSpy = spyOn(window, 'confirm');
+    const fixture = TestBed.createComponent(RegisterComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/public/camp').flush({ success: true, data: camp });
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+    fill(c);
+    c.addParticipant();
+    c.participants.at(1).patchValue({ churchName: 'Other church', place: 'Trichy' });
+    c.form.patchValue({ sameChurch: true });
+    c.onSameChurchToggle(true);
+    fixture.detectChanges();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('register.sameChurchConfirm');
+    expect(c.participants.at(1).value.churchName).toBe('Other church'); // nothing replaced yet
+
+    // "Keep their details": nothing changes and the option is switched off again
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('register.sameChurchKeep')) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(c.form.value.sameChurch).toBeFalse();
+    expect(c.participants.at(1).value.churchName).toBe('Other church');
+    expect(el.textContent).not.toContain('register.sameChurchConfirm');
+
+    // "Replace": copies the first participant's church and place
+    c.form.patchValue({ sameChurch: true });
+    c.onSameChurchToggle(true);
+    fixture.detectChanges();
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('register.sameChurchReplace')) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(c.participants.at(1).value).toEqual(jasmine.objectContaining({ churchName: 'MGH', place: 'Madurai' }));
+    expect(c.form.value.sameChurch).toBeTrue();
+    expect(el.textContent).not.toContain('register.sameChurchConfirm');
+  });
 });

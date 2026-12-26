@@ -1,0 +1,15 @@
+# Cloudflare Pages response headers for the static site (QA D-02; docs/11 "security headers, content security policy").
+# /api/* responses come from the Pages Function and the Spring backend, which sets its own headers.
+#
+# CSP sources:
+#   script-src  'self' + Razorpay Checkout; the sha256 hash allows only Angular's inlined-critical-CSS loader
+#               (onload="this.media='all'" in the built index.html), nothing else inline.
+#   style-src   'unsafe-inline' is needed by Angular component styles and Angular Material; Google Fonts CSS.
+#   frame-src   Razorpay Checkout window and the Google Maps venue embed.
+#   connect-src 'self' (the /api proxy) + Razorpay.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://checkout.razorpay.com https://*.razorpay.com 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.razorpay.com; connect-src 'self' https://*.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=()
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

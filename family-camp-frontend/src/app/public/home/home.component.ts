@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
@@ -6,7 +6,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 
 import { DomSanitizer } from '@angular/platform-browser';
 
-import { VENUE } from '../core/camp-info';
+import { SPEAKERS, VENUE } from '../core/camp-info';
 import { CampStore } from '../core/camp.store';
 import { PublicApiService } from '../core/public-api.service';
 import { errorKey } from '../core/public-errors';
@@ -23,19 +23,13 @@ import { SkeletonComponent } from '../../core/ui/skeleton.component';
   imports: [RouterLink, MatIconModule, SkeletonComponent, TranslateModule, InrPipe, CampDatePipe, IstDateTimePipe,
     KolamComponent, LoadErrorComponent],
   template: `
-    @if (!camp() && !error()) {
-      <div class="page"><app-skeleton kind="cards" [rows]="3" [label]="'state.loadingCamp' | translate" /></div>
-    }
-    @if (error()) {
-      <div class="page"><app-load-error [messageKey]="error()!" [retrying]="retrying()" (retry)="reload()" /></div>
-    }
-    @if (camp(); as c) {
-      <section class="hero">
-        <div class="hero__inner">
-          <app-kolam class="hero__kolam" />
-          <div class="hero__text">
-            <p class="hero__host">{{ 'home.host' | translate }}</p>
-            <h1 class="hero__title">{{ 'home.heading' | translate }}</h1>
+    <section class="hero">
+      <div class="hero__inner">
+        <app-kolam class="hero__kolam" />
+        <div class="hero__text">
+          <p class="hero__host">{{ 'home.host' | translate }}</p>
+          <h1 class="hero__title">{{ 'home.heading' | translate }}</h1>
+          @if (camp(); as c) {
             <p class="hero__dates">{{ c.eventDates[0] | campDate: 'dayMonth' }} – {{ c.eventDates[c.eventDates.length - 1] | campDate }}</p>
             <p class="hero__status">
               <span class="pill" [attr.data-state]="c.registrationStatus">{{ 'status.registration.' + c.registrationStatus | translate }}</span>
@@ -46,12 +40,37 @@ import { SkeletonComponent } from '../../core/ui/skeleton.component';
             } @else {
               <p class="hero__note">{{ 'home.closedNotice.' + c.registrationStatus | translate }}</p>
             }
-            <a routerLink="/booking/lookup" class="hero__link">{{ 'nav.lookupLong' | translate }}</a>
-          </div>
+          } @else if (!error()) {
+            <p class="hero__dates hero__dates--wait" aria-hidden="true"></p>
+          }
+          <a routerLink="/booking/lookup" class="hero__link">{{ 'nav.lookupLong' | translate }}</a>
         </div>
+      </div>
+    </section>
+
+    <div class="page">
+      <section class="block" aria-labelledby="speakers-title">
+        <h2 class="block__title" id="speakers-title">{{ 'home.speakers.title' | translate }}</h2>
+        <ul class="speakers">
+          @for (s of speakers; track s.id) {
+            <li class="speaker">
+              <span class="speaker__mark" aria-hidden="true"><span>{{ s.initials }}</span></span>
+              <span class="speaker__text">
+                <span class="speaker__name">{{ 'home.speakers.' + s.id + '.name' | translate }}</span>
+                <span class="speaker__place"><mat-icon aria-hidden="true">place</mat-icon>{{ 'home.speakers.' + s.id + '.place' | translate }}</span>
+              </span>
+            </li>
+          }
+        </ul>
       </section>
 
-      <div class="page">
+      @if (!camp() && !error()) {
+        <div class="block"><app-skeleton kind="cards" [rows]="3" [label]="'state.loadingCamp' | translate" /></div>
+      }
+      @if (error()) {
+        <div class="block"><app-load-error [messageKey]="error()!" [retrying]="retrying()" (retry)="reload()" /></div>
+      }
+      @if (camp(); as c) {
         @if (c.registrationOpen) {
           <section class="block">
             <h2 class="block__title">{{ 'home.how.title' | translate }}</h2>
@@ -111,32 +130,41 @@ import { SkeletonComponent } from '../../core/ui/skeleton.component';
             <p class="fine">{{ 'home.availabilityNote' | translate }}</p>
           </section>
         }
+      }
 
-        <section class="block venue">
-          <h2 class="block__title">{{ 'home.venue.title' | translate }}</h2>
-          <p class="venue__name"><mat-icon aria-hidden="true">place</mat-icon><span><b>{{ venue.name }}</b>, {{ venue.place }}</span></p>
+      <section class="block venue" #venueBlock>
+        <h2 class="block__title">{{ 'home.venue.title' | translate }}</h2>
+        <p class="venue__name"><mat-icon aria-hidden="true">place</mat-icon><span><b>{{ venue.name }}</b>, {{ venue.place }}</span></p>
+        <!-- QA D-15: the Google Maps embed (about 20 requests) is created only when the section nears the screen. -->
+        @if (showMap()) {
           <iframe class="venue__map" [src]="mapUrl" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen
                   [title]="'home.venue.mapTitle' | translate: { venue: venue.name + ', ' + venue.place }"></iframe>
-          <a class="venue__link" [href]="venue.mapLink" target="_blank" rel="noopener">
-            <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ 'home.venue.openMap' | translate }}
-          </a>
-        </section>
+        } @else {
+          <div class="venue__map" aria-hidden="true"></div>
+        }
+        <a class="venue__link" [href]="venue.mapLink" target="_blank" rel="noopener">
+          <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ 'home.venue.openMap' | translate }}
+        </a>
+      </section>
 
-        <section class="block block--quiet">
-          <h2 class="block__title">{{ 'home.policies' | translate }}</h2>
-          <p>{{ 'privacy.lookupNotice' | translate }}</p>
-          <p class="legal-links">
-            <a routerLink="/privacy">{{ 'legal.privacyTitle' | translate }}</a>
-            <a routerLink="/refund-policy">{{ 'legal.refundTitle' | translate }}</a>
-          </p>
-        </section>
-      </div>
-    }
+      <section class="block block--quiet">
+        <h2 class="block__title">{{ 'home.policies' | translate }}</h2>
+        <p>{{ 'privacy.lookupNotice' | translate }}</p>
+        <p class="legal-links">
+          <a routerLink="/privacy">{{ 'legal.privacyTitle' | translate }}</a>
+          <a routerLink="/refund-policy">{{ 'legal.refundTitle' | translate }}</a>
+        </p>
+      </section>
+    </div>
   `,
 })
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly api = inject(PublicApiService);
   readonly venue = VENUE;
+  readonly speakers = SPEAKERS;
+  readonly showMap = signal(false);
+  private readonly venueBlock = viewChild<ElementRef<HTMLElement>>('venueBlock');
+  private mapObserver: IntersectionObserver | null = null;
   /** A fixed Google Maps embed URL from camp-info.ts, never user input. */
   readonly mapUrl = inject(DomSanitizer).bypassSecurityTrustResourceUrl(VENUE.mapEmbedUrl);
   private readonly campStore = inject(CampStore);
@@ -163,6 +191,25 @@ export class HomeComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload();
+  }
+
+  ngAfterViewInit(): void {
+    const el = this.venueBlock()?.nativeElement;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      this.showMap.set(true);
+      return;
+    }
+    this.mapObserver = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        this.showMap.set(true);
+        this.mapObserver?.disconnect();
+      }
+    }, { rootMargin: '300px 0px' });
+    this.mapObserver.observe(el);
+  }
+
+  ngOnDestroy(): void {
+    this.mapObserver?.disconnect();
   }
 
   reload(): void {

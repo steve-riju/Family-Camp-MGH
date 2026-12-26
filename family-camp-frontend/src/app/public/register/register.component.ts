@@ -19,7 +19,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatStepperModule } from '@angular/material/stepper';
 import { Router, RouterLink } from '@angular/router';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 
 import { LanguageService } from '../../core/i18n/language.service';
 import { BookingDraftService } from '../core/booking-draft.service';
@@ -107,6 +107,15 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
             <mat-checkbox formControlName="sameChurch" (change)="onSameChurchToggle($event.checked)">
               {{ 'register.sameChurch' | translate }}
             </mat-checkbox>
+            @if (sameChurchPending()) {
+              <div class="notice notice--timer" role="alert">
+                <p>{{ 'register.sameChurchConfirm' | translate }}</p>
+                <div class="action-row">
+                  <button mat-button type="button" (click)="keepOwnChurch()">{{ 'register.sameChurchKeep' | translate }}</button>
+                  <button mat-flat-button color="primary" type="button" (click)="applySameChurch()">{{ 'register.sameChurchReplace' | translate }}</button>
+                </div>
+              </div>
+            }
             <mat-accordion multi class="pub-participants">
               @for (p of participants.controls; track p; let i = $index) {
                 <mat-expansion-panel [expanded]="expanded() === i" (opened)="expanded.set(i)" [formGroup]="asGroup(p)">
@@ -125,19 +134,20 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
                     <mat-form-field appearance="outline">
                       <mat-label>{{ 'participant.name' | translate }}</mat-label>
                       <input matInput formControlName="fullName" maxlength="100" autocomplete="off" />
+                      @if (counter(p, 'fullName', 100); as n) { <mat-hint align="end">{{ n }}</mat-hint> }
                       <mat-error>{{ 'validation.required' | translate }}</mat-error>
                     </mat-form-field>
                     <mat-form-field appearance="outline">
                       <mat-label>{{ 'participant.age' | translate }}</mat-label>
                       <input matInput formControlName="age" type="number" inputmode="numeric" min="0" max="120" />
                       @if (category(p); as cat) { <mat-hint>{{ 'category.' + cat | translate }}</mat-hint> }
-                      <mat-error>{{ 'validation.age' | translate }}</mat-error>
+                      <mat-error>{{ (wholeAgeOnly(p) ? 'validation.ageWhole' : 'validation.age') | translate }}</mat-error>
                     </mat-form-field>
                   </div>
 
                   <fieldset class="pub-fieldset">
-                    <legend>{{ 'participant.gender' | translate }}</legend>
-                    <mat-radio-group formControlName="gender" class="pub-radios">
+                    <legend>{{ 'participant.gender' | translate }}<span class="req-mark" aria-hidden="true">*</span><span class="cdk-visually-hidden">{{ 'validation.requiredGroup' | translate }}</span></legend>
+                    <mat-radio-group formControlName="gender" class="pub-radios" aria-required="true">
                       <mat-radio-button value="MALE">{{ 'gender.MALE' | translate }}</mat-radio-button>
                       <mat-radio-button value="FEMALE">{{ 'gender.FEMALE' | translate }}</mat-radio-button>
                     </mat-radio-group>
@@ -150,17 +160,19 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
                     <mat-form-field appearance="outline">
                       <mat-label>{{ 'participant.church' | translate }}</mat-label>
                       <input matInput formControlName="churchName" maxlength="150" />
+                      @if (counter(p, 'churchName', 150); as n) { <mat-hint align="end">{{ n }}</mat-hint> }
                       <mat-error>{{ 'validation.required' | translate }}</mat-error>
                     </mat-form-field>
                     <mat-form-field appearance="outline">
                       <mat-label>{{ 'participant.place' | translate }}</mat-label>
                       <input matInput formControlName="place" maxlength="100" />
+                      @if (counter(p, 'place', 100); as n) { <mat-hint align="end">{{ n }}</mat-hint> }
                       <mat-error>{{ 'validation.required' | translate }}</mat-error>
                     </mat-form-field>
                   </div>
 
                   <fieldset class="pub-fieldset" formGroupName="attendance">
-                    <legend>{{ 'participant.attendance' | translate }}</legend>
+                    <legend>{{ 'participant.attendance' | translate }}<span class="req-mark" aria-hidden="true">*</span><span class="cdk-visually-hidden">{{ 'validation.requiredGroup' | translate }}</span></legend>
                     @for (d of camp()!.eventDates; track d) {
                       <mat-checkbox [formControlName]="d">{{ d | campDate }}</mat-checkbox>
                     }
@@ -171,8 +183,8 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
                   </fieldset>
 
                   <fieldset class="pub-fieldset">
-                    <legend>{{ 'participant.needAccommodation' | translate }}</legend>
-                    <mat-radio-group formControlName="needsAccommodation" class="pub-radios">
+                    <legend>{{ 'participant.needAccommodation' | translate }}<span class="req-mark" aria-hidden="true">*</span><span class="cdk-visually-hidden">{{ 'validation.requiredGroup' | translate }}</span></legend>
+                    <mat-radio-group formControlName="needsAccommodation" class="pub-radios" aria-required="true">
                       <mat-radio-button value="no">{{ 'common.no' | translate }}</mat-radio-button>
                       <mat-radio-button value="yes">{{ 'common.yes' | translate }}</mat-radio-button>
                     </mat-radio-group>
@@ -183,8 +195,8 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
 
                   @if (p.get('needsAccommodation')!.value === 'yes') {
                     <fieldset class="pub-fieldset">
-                      <legend>{{ 'participant.accommodationType' | translate }}</legend>
-                      <mat-radio-group formControlName="accommodationType" class="pub-radios">
+                      <legend>{{ 'participant.accommodationType' | translate }}<span class="req-mark" aria-hidden="true">*</span><span class="cdk-visually-hidden">{{ 'validation.requiredGroup' | translate }}</span></legend>
+                      <mat-radio-group formControlName="accommodationType" class="pub-radios" aria-required="true">
                         <mat-radio-button value="BED">{{ 'accommodation.type.BED' | translate }}</mat-radio-button>
                         <mat-radio-button value="MAT">{{ 'accommodation.type.MAT' | translate }}</mat-radio-button>
                       </mat-radio-group>
@@ -198,9 +210,9 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
 
                     @if (p.get('accommodationType')!.value === 'MAT') {
                       <fieldset class="pub-fieldset">
-                        <legend>{{ 'participant.dormitory' | translate }}</legend>
+                        <legend>{{ 'participant.dormitory' | translate }}@if (category(p) === 'CHILD') {<span class="req-mark" aria-hidden="true">*</span><span class="cdk-visually-hidden">{{ 'validation.requiredGroup' | translate }}</span>}</legend>
                         @if (category(p) === 'CHILD') {
-                          <mat-radio-group formControlName="matDormitory" class="pub-radios">
+                          <mat-radio-group formControlName="matDormitory" class="pub-radios" aria-required="true">
                             <mat-radio-button value="MALE">{{ 'accommodation.dorm.MALE' | translate }}</mat-radio-button>
                             <mat-radio-button value="FEMALE">{{ 'accommodation.dorm.FEMALE' | translate }}</mat-radio-button>
                           </mat-radio-group>
@@ -215,8 +227,8 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
                     }
 
                     <fieldset class="pub-fieldset">
-                      <legend>{{ 'participant.nights' | translate }}</legend>
-                      <mat-radio-group formControlName="nightChoice" class="pub-radios pub-radios--stacked">
+                      <legend>{{ 'participant.nights' | translate }}<span class="req-mark" aria-hidden="true">*</span><span class="cdk-visually-hidden">{{ 'validation.requiredGroup' | translate }}</span></legend>
+                      <mat-radio-group formControlName="nightChoice" class="pub-radios pub-radios--stacked" aria-required="true">
                         @if (camp()!.accommodationNights.length > 1) {
                           <mat-radio-button value="ALL">{{ 'accommodation.bothNights' | translate }}</mat-radio-button>
                         }
@@ -235,6 +247,7 @@ const atLeastOneChecked: ValidatorFn = (group: AbstractControl): ValidationError
                       <mat-label>{{ 'participant.preference' | translate }}</mat-label>
                       <textarea matInput formControlName="accommodationPreference" maxlength="500" rows="2"></textarea>
                       <mat-hint>{{ 'participant.preferenceHint' | translate }}</mat-hint>
+                      @if (counter(p, 'accommodationPreference', 500); as n) { <mat-hint align="end">{{ n }}</mat-hint> }
                     </mat-form-field>
                     <p class="muted">{{ 'accommodation.allocationNote' | translate }}</p>
                   }
@@ -275,7 +288,6 @@ export class RegisterComponent implements OnInit {
   private readonly draft = inject(BookingDraftService);
   private readonly campStore = inject(CampStore);
   private readonly language = inject(LanguageService);
-  private readonly translate = inject(TranslateService);
 
   readonly camp = this.campStore.camp;
   /** Camp settings failed to load: without them the form cannot be shown (translation key). */
@@ -283,6 +295,8 @@ export class RegisterComponent implements OnInit {
   readonly retryingCamp = signal(false);
   readonly expanded = signal(0);
   readonly submitted = signal(false);
+  /** "Same church" was ticked but would replace values other participants already have: waiting for the user's answer. */
+  readonly sameChurchPending = signal(false);
   private readonly childMaxAge = computed(() => this.camp()?.childMaxAge ?? 12);
 
   readonly form = this.fb.group(
@@ -352,6 +366,18 @@ export class RegisterComponent implements OnInit {
     return Number(age) <= this.childMaxAge() ? 'CHILD' : 'ADULT';
   }
 
+  /** QA D-05: 12.5 is within 0–120, so say "whole years" rather than repeating the range. */
+  wholeAgeOnly(p: AbstractControl): boolean {
+    const age = p.get('age')!;
+    return age.hasError('pattern') && !age.hasError('min') && !age.hasError('max');
+  }
+
+  /** QA D-06: "87/100" once a text field is within 20% of its limit, so the stop at the limit is not silent. */
+  counter(p: AbstractControl, field: string, max: number): string | null {
+    const length = String(p.get(field)?.value ?? '').length;
+    return length >= max * 0.8 ? `${length}/${max}` : null;
+  }
+
   touchContact(): void {
     ['primaryMobile', 'confirmMobile', 'email', 'additionalMobile'].forEach((k) => this.form.get(k)!.markAsTouched());
   }
@@ -373,20 +399,33 @@ export class RegisterComponent implements OnInit {
 
   /** docs/03 §4 step 2: copy the first participant's church and place; warn before replacing other values. */
   onSameChurchToggle(checked: boolean): void {
+    this.sameChurchPending.set(false);
     if (!checked || this.participants.length < 2) {
       return;
     }
     const { churchName, place } = this.participants.at(0).value;
-    const others = this.participants.controls.slice(1);
-    const wouldOverwrite = others.some((p) => {
+    const wouldOverwrite = this.participants.controls.slice(1).some((p) => {
       const v = p.value;
       return (v.churchName && v.churchName !== churchName) || (v.place && v.place !== place);
     });
-    if (wouldOverwrite && !confirm(this.translate.instant('register.sameChurchConfirm'))) {
-      this.form.patchValue({ sameChurch: false });
+    if (wouldOverwrite) {
+      this.sameChurchPending.set(true); // asked inline under the checkbox, never with a browser dialog
       return;
     }
-    others.forEach((p) => p.patchValue({ churchName, place }));
+    this.applySameChurch();
+  }
+
+  /** Copies the first participant's church and place to everyone else. */
+  applySameChurch(): void {
+    this.sameChurchPending.set(false);
+    const { churchName, place } = this.participants.at(0).value;
+    this.participants.controls.slice(1).forEach((p) => p.patchValue({ churchName, place }));
+  }
+
+  /** The user chose to keep the other participants' own church and place. */
+  keepOwnChurch(): void {
+    this.sameChurchPending.set(false);
+    this.form.patchValue({ sameChurch: false });
   }
 
   review(): void {

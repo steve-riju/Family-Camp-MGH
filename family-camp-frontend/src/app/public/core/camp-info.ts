@@ -23,6 +23,15 @@ export const CONTACTS = {
   email: 'familycampmgh@gmail.com',
 } as const;
 
+/**
+ * Camp speakers, in display order. Names and places are translated in public/i18n (home.speakers.<id>.name/place);
+ * initials are shown in place of a photograph.
+ */
+export const SPEAKERS = [
+  { id: 'christonPrabhu', initials: 'CP' },
+  { id: 'salaman', initials: 'S' },
+] as const;
+
 export type ContactGroup = 'general' | 'accommodation' | 'payment';
 
 /** "+91 95855 33981" → "tel:+919585533981". */

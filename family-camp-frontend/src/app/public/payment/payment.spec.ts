@@ -75,7 +75,7 @@ describe('PaymentComponent – never offer a second payment while one is unconfi
 
   it('a double tap on Pay opens Razorpay once; the guard is set before verification starts', fakeAsync(() => {
     const { fixture, el, draft, http } = setup();
-    razorpay.open.and.resolveTo({ kind: 'paid', response: {
+    razorpay.open.and.resolveTo({ kind: 'success', response: {
       razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'sig' } } as never);
     const pay = button(el, 'payment.payNow')!;
     pay.click();

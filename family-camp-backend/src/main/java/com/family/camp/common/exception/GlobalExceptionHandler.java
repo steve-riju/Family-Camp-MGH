@@ -26,6 +26,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.family.camp.common.response.ApiResponse;
 
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
+
 import jakarta.validation.ConstraintViolationException;
 
 /**
@@ -75,8 +78,32 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiResponse<Void>> handleUnreadable(HttpMessageNotReadableException ex) {
-        // Parser details can echo request content; do not return them.
+        // Parser details can echo request content; do not return them. A value of the wrong kind (for example a
+        // decimal age) is reported against its field path only, so forms can show it next to the field.
+        if (ex.getCause() instanceof MismatchedInputException mismatch) {
+            String field = fieldPath(mismatch);
+            if (!field.isEmpty()) {
+                return respond(ErrorCode.VALIDATION_ERROR, ErrorCode.VALIDATION_ERROR.defaultMessage(),
+                        Map.of(field, "Enter a valid value."));
+            }
+        }
         return respond(ErrorCode.VALIDATION_ERROR, "The request body is missing or malformed.", null);
+    }
+
+    /** "participants[0].age" style path, matching the bean-validation field names. */
+    private static String fieldPath(MismatchedInputException ex) {
+        StringBuilder path = new StringBuilder();
+        for (JacksonException.Reference ref : ex.getPath()) {
+            if (ref.getPropertyName() != null) {
+                if (!path.isEmpty()) {
+                    path.append('.');
+                }
+                path.append(ref.getPropertyName());
+            } else if (ref.getIndex() >= 0) {
+                path.append('[').append(ref.getIndex()).append(']');
+            }
+        }
+        return path.toString();
     }
 
     @ExceptionHandler({ MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class,

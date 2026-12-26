@@ -63,6 +63,17 @@
       "title": "Venue",
       "openMap": "Open in Google Maps",
       "mapTitle": "Map showing {{venue}}"
+    },
+    "speakers": {
+      "title": "Camp speakers",
+      "christonPrabhu": {
+        "name": "Bro. Christon Prabhu",
+        "place": "Paramakudi"
+      },
+      "salaman": {
+        "name": "Bro. Salaman",
+        "place": "Tirupur"
+      }
     }
   },
   "status": {
@@ -150,6 +161,8 @@
     "contactAttendsNote": "If you are attending too, add yourself as a participant.",
     "sameChurch": "Use the same church and place for all participants",
     "sameChurchConfirm": "Some participants already have a different church or place. Replace them with the first participant’s church and place?",
+    "sameChurchKeep": "Keep their details",
+    "sameChurchReplace": "Replace",
     "participantN": "Participant {{n}}",
     "removeParticipant": "Remove participant",
     "addParticipant": "Add another participant",
@@ -177,7 +190,9 @@
     "age": "Enter an age between 0 and 120.",
     "attendance": "Choose at least one day.",
     "incomplete": "Some details are missing",
-    "fixErrors": "Please complete the highlighted details."
+    "fixErrors": "Please complete the highlighted details.",
+    "ageWhole": "Enter the age in whole years (for example 12).",
+    "requiredGroup": "(required)"
   },
   "review": {
     "title": "Review your booking",
@@ -192,7 +207,10 @@
     "accept": "I have reviewed these details and accept the booking terms, privacy notice and cancellation/refund policy (version {{version}}).",
     "holdNotice": "When you continue, the accommodation is held for {{minutes}} minutes while you pay.",
     "fullPayment": "Full payment is required now through Razorpay.",
-    "continueToPayment": "Continue to pay {{amount}}"
+    "continueToPayment": "Continue to pay {{amount}}",
+    "email": "Email",
+    "notGiven": "Not given",
+    "contactNote": "Your mobile number is how you find this booking later, so please check it before you pay."
   },
   "payment": {
     "title": "Payment",
@@ -227,7 +245,7 @@
     "paymentStatus": "Payment status",
     "amountPaid": "Amount paid",
     "participantCount": "{{n}} participant(s)",
-    "roomPending": "room pending admin allocation",
+    "roomPending": "Room: to be assigned by the camp team",
     "emailSent": "Booking details and the receipt will be sent to {{email}}.",
     "saveReference": "No email was given. Please save or print this page and keep your booking reference.",
     "print": "Print / save receipt",
@@ -245,8 +263,8 @@
     "resultsFor": "Results for {{mobile}}",
     "noMatch": "No paid booking was found for this number. If you have just paid, wait a few minutes and try again, or contact us.",
     "allocation": {
-      "AWAITING_ALLOCATION": "room pending admin allocation",
-      "UNDER_REVIEW": "under review by the camp team"
+      "AWAITING_ALLOCATION": "Room: to be assigned by the camp team",
+      "UNDER_REVIEW": "Room: under review by the camp team"
     }
   },
   "errors": {
@@ -304,5 +322,10 @@
     "checkStatus": "Check payment status",
     "offlineAction": "You're offline. Reconnect to the internet, then try again. Nothing was sent.",
     "searchFailedTitle": "The search didn't finish"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This address is not part of the Family Camp site. It may be mistyped or out of date.",
+    "home": "Go to the home page"
   }
 }

@@ -193,6 +193,18 @@ class PublicQuoteApiTest {
             .andExpect(jsonPath("$.error.fieldErrors.participants").exists());
     }
 
+    /** QA D-05: a decimal age must be rejected, never silently truncated (12.5 would otherwise be priced as a child). */
+    @Test
+    void decimalAgeIsRejectedNotTruncated() throws Exception {
+        openRegistration();
+        String adult = participant("Asha", 30, "FEMALE", null, null, null, ALL_DATES);
+        quote(booking("9876543210", "9876543210", adult.replace("\"age\":30", "\"age\":12.5")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.fieldErrors['participants[0].age']").value("Enter a valid value."));
+        quote(booking("9876543210", "9876543210", adult)).andExpect(status().isOk());
+    }
+
     @Test
     void childOnAMatMayChooseEitherDormitory() throws Exception {
         openRegistration();

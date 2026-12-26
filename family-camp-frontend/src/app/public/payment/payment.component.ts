@@ -20,7 +20,7 @@ import { PublicApiService } from '../core/public-api.service';
 import { errorKey, unavailableSelections } from '../core/public-errors';
 import { CampDatePipe, InrPipe, IstDateTimePipe } from '../core/public-format';
 import { Checkout } from '../core/public.models';
-import { RazorpayCheckoutService } from '../core/razorpay-checkout.service';
+import { RazorpayCheckoutService, RazorpaySuccess } from '../core/razorpay-checkout.service';
 
 /**
  * docs/03 §4 step 6: hold countdown, Razorpay Checkout, then "verifying" until the backend decides.
@@ -184,52 +184,66 @@ export class PaymentComponent implements OnInit, OnDestroy {
         description: c.bookingReference,
         mobile: this.draft.request()?.primaryMobile ?? null,
         email: this.draft.request()?.email ?? null,
+        holdExpiresAt: c.inventoryHoldExpiresAt,
+        onLateSuccess: (response) => this.verifyPayment(c, response),
       });
       if (outcome.kind === 'dismissed') {
         this.busy.set(false);
         this.message.set('payment.notCompleted');
         return;
       }
-      this.draft.markPaymentSubmitted(c.bookingReference);
-      this.verifying.set(true);
-      const verifyRequest = {
-        bookingReference: c.bookingReference,
-        razorpayOrderId: outcome.response.razorpay_order_id,
-        razorpayPaymentId: outcome.response.razorpay_payment_id,
-        razorpaySignature: outcome.response.razorpay_signature,
-      };
-      this.draft.lastVerify.set(verifyRequest);
-      this.draft.verifyInterrupted.set(false);
-      this.api
-        .verify(verifyRequest)
-        .subscribe({
-          next: (v) => {
-            this.draft.setVerification(v);
-            this.router.navigate(['/booking/confirmation', c.bookingReference]);
-          },
-          error: (e: unknown) => {
-            // Our server or Razorpay unreachable: never report failure and never start a new payment. The webhook
-            // and reconciliation still apply the payment; the confirmation page can check again.
-            this.draft.verifyInterrupted.set(isConnectionError(e) || (e instanceof ApiError && e.code === 'PAYMENT_PROVIDER_UNAVAILABLE'));
-            this.draft.setVerification({
-              bookingReference: c.bookingReference,
-              bookingStatus: c.bookingStatus,
-              paymentStatus: c.paymentStatus,
-              result: 'PAYMENT_PENDING',
-            });
-            if (e instanceof ApiError && e.code === 'PAYMENT_AMOUNT_MISMATCH') {
-              this.verifying.set(false);
-              this.busy.set(false);
-              this.message.set(errorKey(e));
-              return;
-            }
-            this.router.navigate(['/booking/confirmation', c.bookingReference]);
-          },
-        });
+      if (outcome.kind === 'expired') {
+        // The window was closed because the hold ended; the page shows "check availability again" (QA D-01).
+        this.busy.set(false);
+        this.now.set(Date.now());
+        return;
+      }
+      this.verifyPayment(c, outcome.response);
     } catch {
       this.busy.set(false);
       this.message.set('payment.checkoutUnavailable');
     }
+  }
+
+  /** Razorpay reported a payment: block any new payment for this booking and ask the backend to verify it. */
+  private verifyPayment(c: Checkout, response: RazorpaySuccess): void {
+    this.busy.set(true);
+    this.draft.markPaymentSubmitted(c.bookingReference);
+    this.verifying.set(true);
+    const verifyRequest = {
+      bookingReference: c.bookingReference,
+      razorpayOrderId: response.razorpay_order_id,
+      razorpayPaymentId: response.razorpay_payment_id,
+      razorpaySignature: response.razorpay_signature,
+    };
+    this.draft.lastVerify.set(verifyRequest);
+    this.draft.verifyInterrupted.set(false);
+    this.api
+      .verify(verifyRequest)
+      .subscribe({
+        next: (v) => {
+          this.draft.setVerification(v);
+          this.router.navigate(['/booking/confirmation', c.bookingReference]);
+        },
+        error: (e: unknown) => {
+          // Our server or Razorpay unreachable: never report failure and never start a new payment. The webhook
+          // and reconciliation still apply the payment; the confirmation page can check again.
+          this.draft.verifyInterrupted.set(isConnectionError(e) || (e instanceof ApiError && e.code === 'PAYMENT_PROVIDER_UNAVAILABLE'));
+          this.draft.setVerification({
+            bookingReference: c.bookingReference,
+            bookingStatus: c.bookingStatus,
+            paymentStatus: c.paymentStatus,
+            result: 'PAYMENT_PENDING',
+          });
+          if (e instanceof ApiError && e.code === 'PAYMENT_AMOUNT_MISMATCH') {
+            this.verifying.set(false);
+            this.busy.set(false);
+            this.message.set(errorKey(e));
+            return;
+          }
+          this.router.navigate(['/booking/confirmation', c.bookingReference]);
+        },
+      });
   }
 
   /** Asks the backend again about the payment already made in this tab (idempotent; never a new payment). */
